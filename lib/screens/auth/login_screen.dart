@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../organizer/organizer_main_screen.dart';
 
 import '../../services/auth_service.dart';
+import '../../utils/app_colors.dart';
 import 'auth_widgets.dart';
 import 'register_screen.dart';
 import '../panitia/panitia_scan_screen.dart';
@@ -85,84 +86,100 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bawah = MediaQuery.of(context).padding.bottom;
-    final atas = MediaQuery.of(context).padding.top;
-    // Pakai tinggi layar penuh (bukan area yang tersisa) supaya ilustrasi
-    // tidak mengecil saat keyboard muncul; yang bergerak hanya isi form.
-    final tinggiLayar = MediaQuery.of(context).size.height;
-    final tinggiPenuh = (tinggiLayar - 430).clamp(240.0, 420.0).toDouble();
-    // Tinggi ilustrasi mengikuti tinggi keyboard secara langsung: makin tinggi keyboard
-    // naik, makin pendek ilustrasinya (dipotong, bukan diperkecil utuh). Keduanya bergerak
-    // serempak sehingga transisinya lembut dan form serta tombol Masuk langsung terlihat.
-    final tinggiKeyboard = MediaQuery.of(context).viewInsets.bottom;
-    final kemajuan = (tinggiKeyboard / 260).clamp(0.0, 1.0).toDouble();
-    final tinggiGambar = tinggiPenuh + (150.0 - tinggiPenuh) * kemajuan;
-    // Gradasi putih lebih pendek saat ilustrasi penuh (gambarnya sudah memudar sendiri),
-    // dan kembali lebih panjang saat menjadi banner supaya jaraknya tetap seimbang.
-    final tinggiGradasi = 70.0 + 40.0 * kemajuan;
+    // Ukuran logo mengikuti tinggi keyboard secara langsung: makin tinggi keyboard naik,
+    // makin kecil logonya, dan kembali membesar serempak saat keyboard turun.
+    final kemajuan = (MediaQuery.of(context).viewInsets.bottom / 260).clamp(0.0, 1.0).toDouble();
     const isiKolom = Color(0xFFF5F8FF);
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: CustomScrollView(
-        slivers: [
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Column(
-              children: [
-                AuthMuncul(
-                  urutan: 0,
-                  child: AnimatedContainer(
-                    // Penghalus singkat untuk HP yang melaporkan tinggi keyboard melompat.
-                    duration: const Duration(milliseconds: 100),
-                    curve: Curves.linear,
-                    height: tinggiGambar + atas,
-                    width: double.infinity,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.asset(
-                          'assets/images/login_ilustrasi.png',
-                          fit: BoxFit.cover,
-                          alignment: const Alignment(1, -0.2),
-                        ),
-                        // Gradasi tipis ke putih murni supaya gambar menyatu dengan panel form.
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          height: tinggiGradasi,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Colors.white.withValues(alpha: 0), Colors.white],
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFDDEAFF), Color(0xFFF5F8FF), Colors.white],
+            stops: [0.0, 0.45, 1.0],
+          ),
+        ),
+        child: Stack(
+        children: [
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, batas) => SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: batas.maxHeight - 40),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Penghalus singkat untuk HP yang melaporkan tinggi keyboard melompat.
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: kemajuan),
+                        duration: const Duration(milliseconds: 90),
+                        curve: Curves.linear,
+                        builder: (context, t, _) => Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AuthMuncul(
+                              urutan: 0,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  // Ikon dan tulisan dipisah supaya ada jarak di antaranya.
+                                  Image.asset('assets/images/logo_ikon.png', height: 92 - 46 * t),
+                                  SizedBox(height: 14 - 8 * t),
+                                  Image.asset('assets/images/logo_teks.png', width: 135 - 35 * t),
+                                  // Tagline menyusut dan memudar saat keyboard muncul.
+                                  ClipRect(
+                                    child: Align(
+                                      alignment: Alignment.topCenter,
+                                      heightFactor: 1 - t,
+                                      child: Opacity(
+                                        opacity: 1 - t,
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(top: 10),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primaryBlue.withValues(alpha: 0.09),
+                                              borderRadius: BorderRadius.circular(20),
+                                            ),
+                                            child: const Text(
+                                              'Temukan & Kelola Event Kampusmu',
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w500,
+                                                color: Color(0xFF1E4FA8),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
+                            SizedBox(height: 24 - 12 * t),
+                          ],
                         ),
-                        Positioned(
-                          left: 24,
-                          top: atas + 12,
-                          child: Image.asset('assets/images/logo.png', width: 64, height: 64),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                // Panel memanjang sampai dasar layar supaya tidak ada tepi bawah yang menggantung.
-                Expanded(
-                  // Panel ditarik naik menimpa bagian putih di dasar gambar, sehingga jarak
-                  // ke ilustrasi rapat saat penuh dan tidak berubah saat jadi banner.
-                  child: Transform.translate(
-                    offset: Offset(0, -36 * (1 - kemajuan)),
-                    child: Container(
+                      ),
+                      // Kartu putih berisi form, isi form sama seperti sebelumnya.
+                      Container(
                         width: double.infinity,
-                        padding: EdgeInsets.fromLTRB(24, 8, 24, 12 + bawah),
+                        padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFFDCEBFF)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primaryBlue.withValues(alpha: 0.08),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
                         ),
                         child: Form(
                           key: _formKey,
@@ -265,12 +282,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
-                    ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
           ),
         ],
+        ),
       ),
     );
   }
