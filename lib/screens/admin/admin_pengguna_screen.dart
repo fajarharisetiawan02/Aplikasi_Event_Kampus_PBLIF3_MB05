@@ -222,8 +222,7 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
     final hal = _hal >= jumlahHal ? jumlahHal - 1 : _hal;
     final users = semua.skip(hal * _perHal).take(_perHal).toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+    return AdminHalaman(
       children: [
         AdminDuaKolom(
           rail: (horizontal) => AdminDaftarStatus(
@@ -287,53 +286,84 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
   }
 
   void _showUserDetail(Map<String, dynamic> user) {
+    final aktif = user['aktif'] == true;
+    final nama = user['nama'] as String;
+    final warna = Color(user['warna'] as int);
+    final inisial = nama.trim().split(' ').take(2).map((x) => x[0].toUpperCase()).join();
+
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        title: const Text('Detail Pengguna'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              user['nama'] as String,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: warna.withValues(alpha: 0.14),
+                      child: Text(inisial, style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: warna)),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            nama,
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              _badgeRole(user['role'] as String),
+                              aktif ? const AdminBadge.hijau('Aktif') : const AdminBadge.abu('Nonaktif'),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                const Divider(height: 1, color: adminGaris),
+                const SizedBox(height: 16),
+                _detailRow('Email', user['email'] as String),
+                _detailRow('NIM', user['nim'] as String),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: AdminTombol(label: 'Tutup', onTap: () => Navigator.pop(dialogContext)),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            _detailRow('Email', user['email'] as String),
-            _detailRow('NIM', user['nim'] as String),
-            _detailRow('Role', user['role'] as String),
-            _detailRow('Status', user['aktif'] ? 'Aktif' : 'Nonaktif'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Tutup'),
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _detailRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-          ),
+          Text(label, style: const TextStyle(fontSize: 11.5, color: adminAbu)),
           const SizedBox(height: 3),
           SelectableText(
             value,
-            style: const TextStyle(
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF172554),
-            ),
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
           ),
         ],
       ),

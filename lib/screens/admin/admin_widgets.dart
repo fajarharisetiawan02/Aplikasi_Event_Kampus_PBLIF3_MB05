@@ -6,11 +6,11 @@ import '../../utils/app_colors.dart';
 const Color adminGaris = Color(0xFFE5EAF5);
 const Color adminAbu = Color(0xFF64748B);
 
-// Dekorasi kartu: putih, sudut 8, bingkai tipis.
+// Dekorasi kartu: putih, sudut 16, bingkai tipis.
 BoxDecoration adminKartuDekor() {
   return BoxDecoration(
     color: Colors.white,
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: BorderRadius.circular(16),
     border: Border.all(color: adminGaris),
   );
 }
@@ -94,7 +94,7 @@ class AdminBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(color: latar, borderRadius: BorderRadius.circular(4)),
+      decoration: BoxDecoration(color: latar, borderRadius: BorderRadius.circular(99)),
       child: Text(teks, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: warna)),
     );
   }
@@ -128,7 +128,7 @@ class AdminStatCard extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               color: warna.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(ikon, size: 21, color: warna),
           ),
@@ -166,12 +166,12 @@ class AdminSearch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     OutlineInputBorder garis(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(24),
           borderSide: BorderSide(color: c),
         );
 
     return Container(
-      decoration: adminKartuDekor(),
+      decoration: adminKartuDekor().copyWith(borderRadius: BorderRadius.circular(24)),
       child: TextField(
         controller: controller,
         onChanged: (_) => onChanged(),
@@ -213,7 +213,7 @@ class AdminChips extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                 decoration: BoxDecoration(
                   color: i == terpilih ? AppColors.primaryBlue : Colors.white,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: i == terpilih ? AppColors.primaryBlue : const Color(0xFFDCE7FB)),
                 ),
                 child: Text(
@@ -356,7 +356,7 @@ class AdminTombol extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bentuk = RoundedRectangleBorder(borderRadius: BorderRadius.circular(6));
+    final bentuk = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
     const gaya = TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
 
     return SizedBox(
@@ -461,7 +461,7 @@ class AdminPanel extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: adminGaris),
       ),
       child: child,
@@ -496,7 +496,7 @@ class AdminDaftarStatus extends StatelessWidget {
     if (it.sorot && it.jumlah > 0) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        decoration: BoxDecoration(color: AppColors.accentOrange, borderRadius: BorderRadius.circular(4)),
+        decoration: BoxDecoration(color: AppColors.accentOrange, borderRadius: BorderRadius.circular(99)),
         child: Text(
           '${it.jumlah}',
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
@@ -518,13 +518,13 @@ class AdminDaftarStatus extends StatelessWidget {
         children: [
           for (var i = 0; i < item.length; i++)
             InkWell(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(20),
               onTap: () => onPilih(i),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                 decoration: BoxDecoration(
                   color: i == terpilih ? adminNavy : Colors.white,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: i == terpilih ? adminNavy : adminGaris),
                 ),
                 child: Text(
@@ -551,25 +551,21 @@ class AdminDaftarStatus extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(5),
+                  borderRadius: BorderRadius.circular(12),
                   onTap: () => onPilih(i),
                   child: Container(
-                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      color: i == terpilih ? const Color(0xFFEAF1FD) : Colors.transparent,
-                      borderRadius: BorderRadius.circular(5),
+                      color: i == terpilih ? AppColors.primaryBlue : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Stack(
-                      children: [
-                        if (i == terpilih)
-                          const Positioned(
-                            left: 0,
-                            top: 0,
-                            bottom: 0,
-                            width: 3,
-                            child: ColoredBox(color: AppColors.primaryBlue),
-                          ),
-                        Padding(
+                    // Garis biru di kiri mengikuti lengkung sudut: kotak dalam digeser 3 px.
+                    child: Container(
+                      margin: EdgeInsets.only(left: i == terpilih ? 3 : 0),
+                      decoration: BoxDecoration(
+                        color: i == terpilih ? const Color(0xFFEAF1FD) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                           child: Row(
                       children: [
@@ -598,7 +594,6 @@ class AdminDaftarStatus extends StatelessWidget {
                       ],
                     ),
                   ),
-                      ],
                     ),
                   ),
                 ),
@@ -640,6 +635,48 @@ class AdminDuaKolom extends StatelessWidget {
   }
 }
 
+// Halaman dua kolom: di layar lebar panel status (rail) tetap diam di kiri dan hanya
+// isi di kanan yang tergulir. Di layar sempit semuanya satu kolom yang tergulir.
+class AdminHalamanDuaKolom extends StatelessWidget {
+  final List<Widget> atas;
+  final Widget Function(bool horizontal) rail;
+  final Widget isi;
+
+  const AdminHalamanDuaKolom({super.key, this.atas = const [], required this.rail, required this.isi});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (c.maxWidth - 48 >= 1000) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 236, child: SingleChildScrollView(child: rail(false))),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [...atas, isi],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        return AdminHalaman(
+          children: [...atas, rail(true), const SizedBox(height: 12), isi],
+        );
+      },
+    );
+  }
+}
+
 // Baris pencarian di atas tabel. Hasil langsung disaring saat mengetik.
 // `filter` = pilihan tambahan di sebelah pencarian, `kanan` = isi di ujung kanan.
 class AdminBarisCari extends StatelessWidget {
@@ -674,7 +711,7 @@ class AdminBarisCari extends StatelessWidget {
           foregroundColor: Colors.white,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
       ),
     );
@@ -689,7 +726,7 @@ class AdminBarisCari extends StatelessWidget {
           foregroundColor: AppColors.textDark,
           side: const BorderSide(color: Color(0xFFD1D9E6)),
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
         child: const Text('Reset', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500)),
       ),
@@ -699,7 +736,7 @@ class AdminBarisCari extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     OutlineInputBorder garis(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(24),
           borderSide: BorderSide(color: c),
         );
 
@@ -836,7 +873,7 @@ class AdminPaging extends StatelessWidget {
   Widget _kotak(String teks, {bool aktif = false, VoidCallback? onTap}) {
     final mati = onTap == null && !aktif;
     return InkWell(
-      borderRadius: BorderRadius.circular(5),
+      borderRadius: BorderRadius.circular(10),
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minWidth: 30),
@@ -845,7 +882,7 @@ class AdminPaging extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: aktif ? adminNavy : Colors.white,
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: aktif ? adminNavy : adminGaris),
         ),
         child: Text(
@@ -913,7 +950,7 @@ void adminPesan(BuildContext context, String teks, {bool galat = false}) {
       width: lebar >= 480 ? 420 : null,
       backgroundColor: galat ? adminMerah : adminNavy,
       duration: const Duration(seconds: 3),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       content: Row(
         children: [
           Icon(
@@ -943,7 +980,7 @@ Widget _kotakPilihan({
     padding: const EdgeInsets.only(left: 12, right: 6),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(10),
       border: Border.all(color: const Color(0xFFD1D9E6)),
     ),
     child: Row(
@@ -975,7 +1012,7 @@ PopupMenuButton<T> _menuPilihan<T>({
     menuPadding: const EdgeInsets.symmetric(vertical: 4),
     constraints: BoxConstraints(minWidth: lebar, maxWidth: lebar),
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(12),
       side: const BorderSide(color: adminGaris),
     ),
     onSelected: onUbah,
@@ -1161,7 +1198,7 @@ class AdminTabelBaru extends StatelessWidget {
 
     final aktif = urutKolom == i;
     return InkWell(
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(8),
       onTap: () => onUrut!(i),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
@@ -1301,6 +1338,31 @@ class AdminTombolAksi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bentuk = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+    const gaya = TextStyle(fontSize: 12, fontWeight: FontWeight.w500);
+
+    // Aksi yang merusak (Tolak, Cabut, Nonaktifkan) berupa tombol garis merah supaya
+    // tidak lebih mencolok daripada aksi utama.
+    if (jenis == AdminAksi.tolak) {
+      return SizedBox(
+        height: 28,
+        width: lebar ?? _lebarBawaan,
+        child: OutlinedButton.icon(
+          onPressed: onTap,
+          icon: Icon(_ikon, size: 13),
+          iconAlignment: IconAlignment.start,
+          label: Text(label, style: gaya),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFFDC2626),
+            backgroundColor: const Color(0xFFFEF2F2),
+            side: const BorderSide(color: Color(0xFFFCA5A5)),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            shape: bentuk,
+          ),
+        ),
+      );
+    }
+
     return SizedBox(
       height: 28,
       width: lebar ?? _lebarBawaan,
@@ -1308,15 +1370,65 @@ class AdminTombolAksi extends StatelessWidget {
         onPressed: onTap,
         icon: Icon(_ikon, size: 13),
         iconAlignment: IconAlignment.start,
-        label: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+        label: Text(label, style: gaya),
         style: ElevatedButton.styleFrom(
           backgroundColor: _warna,
           foregroundColor: Colors.white,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          shape: bentuk,
         ),
       ),
+    );
+  }
+}
+
+// Bilah footer: sama dengan footer halaman login admin.
+class AdminFooter extends StatelessWidget {
+  const AdminFooter({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: adminGaris)),
+      ),
+      child: const Row(
+        children: [
+          Expanded(
+            child: Text(
+              '© 2026 EventIn',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: adminAbu),
+            ),
+          ),
+          SizedBox(width: 16),
+          Text('Panel Admin  ·  Versi 1.0', style: TextStyle(fontSize: 12, color: adminAbu)),
+        ],
+      ),
+    );
+  }
+}
+
+// Kerangka halaman admin yang bisa digulir. Footer ada di admin_shell, tetap di dasar layar.
+class AdminHalaman extends StatelessWidget {
+  final List<Widget> children;
+
+  const AdminHalaman({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.all(24),
+          sliver: SliverList(delegate: SliverChildListDelegate(children)),
+        ),
+      ],
     );
   }
 }

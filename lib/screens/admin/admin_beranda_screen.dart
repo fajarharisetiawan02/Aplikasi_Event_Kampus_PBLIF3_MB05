@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/auth_service.dart';
 import '../../utils/admin_store.dart';
 import '../../utils/app_colors.dart';
 import 'admin_widgets.dart';
@@ -7,7 +8,10 @@ import 'admin_widgets.dart';
 class AdminBerandaScreen extends StatelessWidget {
   final VoidCallback onBukaPengajuan;
 
-  const AdminBerandaScreen({super.key, required this.onBukaPengajuan});
+  const AdminBerandaScreen({
+    super.key,
+    required this.onBukaPengajuan,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -21,9 +25,10 @@ class AdminBerandaScreen extends StatelessWidget {
             final penyelenggara = pengguna.where((u) => u.peran == 'Penyelenggara').length;
             final event = daftarEventAdmin.take(3).toList();
 
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+            return AdminHalaman(
               children: [
+                _sambutan(menunggu.length),
+                const SizedBox(height: 16),
                 _statistik(pengguna.length, penyelenggara, daftarEventAdmin.length, menunggu.length),
                 const SizedBox(height: 16),
                 LayoutBuilder(
@@ -48,6 +53,61 @@ class AdminBerandaScreen extends StatelessWidget {
           },
         );
       },
+    );
+  }
+
+  // Spanduk sambutan: ucapan, dan ringkasan satu kalimat tentang yang perlu dikerjakan.
+  Widget _sambutan(int menunggu) {
+    final nama = AuthService.currentUser?.nama ?? 'Admin';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [adminNavy, AppColors.primaryBlue],
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Selamat datang, $nama',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  menunggu > 0
+                      ? '$menunggu pengajuan penyelenggara menunggu keputusanmu.'
+                      : 'Semua pengajuan sudah ditinjau. Tidak ada yang perlu ditindaklanjuti.',
+                  style: const TextStyle(fontSize: 13.5, color: Color(0xFFDBEAFE)),
+                ),
+              ],
+            ),
+          ),
+          if (menunggu > 0) ...[
+            const SizedBox(width: 16),
+            ElevatedButton(
+              onPressed: onBukaPengajuan,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: adminNavy,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('Tinjau pengajuan', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -225,7 +285,7 @@ class AdminBerandaScreen extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               color: AppColors.primaryBlue.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(Icons.event_rounded, size: 21, color: AppColors.primaryBlue),
           ),

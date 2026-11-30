@@ -45,7 +45,21 @@ class AdminApp extends StatelessWidget {
     return MaterialApp(
       title: 'EventIn Admin',
       debugShowCheckedModeBanner: false,
-      theme: dasar.copyWith(textTheme: _rapat(dasar.textTheme)),
+      theme: dasar.copyWith(
+        textTheme: _rapat(dasar.textTheme),
+        // Semua dialog putih polos, tanpa semu warna dari Material 3.
+        dialogTheme: DialogThemeData(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          titleTextStyle: const TextStyle(
+            fontFamily: 'Selawik',
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textDark,
+          ),
+        ),
+      ),
       home: const AdminLoginScreen(),
     );
   }

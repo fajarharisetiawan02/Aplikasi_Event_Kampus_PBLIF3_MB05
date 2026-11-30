@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../utils/admin_store.dart';
@@ -30,12 +32,44 @@ class AdminShell extends StatefulWidget {
 class _AdminShellState extends State<AdminShell> {
   int _index = 0;
 
+  // Data pengajuan disegarkan otomatis supaya admin tidak perlu memuat ulang halaman.
+  static const _jedaSegar = Duration(seconds: 20);
+  Timer? _segarOtomatis;
+  int _menungguTerakhir = -1;
+
+  int _jumlahMenunggu() =>
+      daftarPengajuan.value.where((p) => p.status == StatusPengajuan.menunggu).length;
+
   @override
   void initState() {
     super.initState();
-    muatPengajuan().catchError((Object e) {
+    muatPengajuan().then((_) {
+      _menungguTerakhir = _jumlahMenunggu();
+    }).catchError((Object e) {
       if (mounted) adminPesan(context, 'Pengajuan gagal dimuat. Coba muat ulang halaman.', galat: true);
     });
+    _segarOtomatis = Timer.periodic(_jedaSegar, (_) => _segarkan());
+  }
+
+  @override
+  void dispose() {
+    _segarOtomatis?.cancel();
+    super.dispose();
+  }
+
+  // Diam-diam: kalau gagal, data lama tetap tampil tanpa pesan galat.
+  Future<void> _segarkan() async {
+    try {
+      await muatPengajuan();
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final sekarang = _jumlahMenunggu();
+    if (_menungguTerakhir >= 0 && sekarang > _menungguTerakhir) {
+      adminPesan(context, 'Ada pengajuan penyelenggara baru yang menunggu');
+    }
+    _menungguTerakhir = sekarang;
   }
 
   // (ikon, nama menu, judul topbar, keterangan di bawah judul)
@@ -110,7 +144,7 @@ class _AdminShellState extends State<AdminShell> {
       child: Container(
         decoration: BoxDecoration(
           color: aktif ? AppColors.primaryBlue : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(12),
           boxShadow: aktif
               ? [BoxShadow(color: AppColors.primaryBlue.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))]
               : null,
@@ -118,7 +152,7 @@ class _AdminShellState extends State<AdminShell> {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(12),
             hoverColor: Colors.white.withValues(alpha: 0.06),
             onTap: () {
               _pilih(i);
@@ -159,7 +193,7 @@ class _AdminShellState extends State<AdminShell> {
     if (n == 0) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-      decoration: BoxDecoration(color: _lencanaOranye, borderRadius: BorderRadius.circular(4)),
+      decoration: BoxDecoration(color: _lencanaOranye, borderRadius: BorderRadius.circular(99)),
       child: Text('$n', style: TextStyle(fontSize: ukuran, fontWeight: FontWeight.bold, color: Colors.white)),
     );
   }
@@ -238,7 +272,7 @@ class _AdminShellState extends State<AdminShell> {
               height: 38,
               decoration: BoxDecoration(
                 color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.notifications_rounded, size: 19, color: adminNavy),
             ),
@@ -268,49 +302,87 @@ class _AdminShellState extends State<AdminShell> {
     );
   }
 
-  Widget _akun() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        CircleAvatar(
-          radius: 17,
-          backgroundColor: adminNavy,
-          child: Text(_inisial, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
-        ),
-        const SizedBox(width: 10),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 170),
+  // Menu akun di topbar: nama, peran, lalu Keluar di dalam menu.
+  Widget _menuAkun() {
+    final email = AuthService.currentUser?.email ?? '';
+
+    return PopupMenuButton<String>(
+      tooltip: 'Akun',
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 8),
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      constraints: const BoxConstraints(minWidth: 240),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: adminGaris),
+      ),
+      onSelected: (v) {
+        if (v == 'keluar') _keluar();
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem<String>(
+          enabled: false,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 _nama,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark),
               ),
-              const Text('Administrator', style: TextStyle(fontSize: 11, color: adminAbu)),
+              if (email.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(email, style: const TextStyle(fontSize: 12, color: adminAbu)),
+                ),
+              const SizedBox(height: 8),
+              const AdminBadge.biru('Administrator'),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'keluar',
+          child: Row(
+            children: [
+              Icon(Icons.logout_rounded, size: 18, color: adminMerah),
+              SizedBox(width: 10),
+              Text('Keluar', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: adminMerah)),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  Widget _tombolKeluar() {
-    return SizedBox(
-      height: 36,
-      child: OutlinedButton.icon(
-        onPressed: _keluar,
-        icon: const Icon(Icons.logout_rounded, size: 16),
-        label: const Text('Keluar', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: adminMerah,
-          side: const BorderSide(color: Color(0xFFF3C4C4)),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 17,
+            backgroundColor: adminNavy,
+            child: Text(_inisial, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+          ),
+          const SizedBox(width: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 170),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _nama,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                ),
+                const Text('Administrator', style: TextStyle(fontSize: 11, color: adminAbu)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: adminAbu),
+        ],
       ),
     );
   }
@@ -350,24 +422,9 @@ class _AdminShellState extends State<AdminShell> {
           const SizedBox(width: 14),
           Container(width: 1, height: 30, color: adminGaris),
           const SizedBox(width: 14),
-          _akun(),
-          const SizedBox(width: 14),
-          _tombolKeluar(),
+          _menuAkun(),
         ],
       ),
-    );
-  }
-
-  // ---------- footer ----------
-  Widget _footer() {
-    return Container(
-      height: 44,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: adminGaris)),
-      ),
-      child: const Text('© 2026 EventIn', style: TextStyle(fontSize: 12, color: adminAbu)),
     );
   }
 
@@ -402,7 +459,7 @@ class _AdminShellState extends State<AdminShell> {
                     children: [
                       _topbar(),
                       Expanded(child: isi),
-                      _footer(),
+                      const AdminFooter(),
                     ],
                   ),
                 ),
@@ -432,7 +489,7 @@ class _AdminShellState extends State<AdminShell> {
           body: Column(
             children: [
               Expanded(child: isi),
-              _footer(),
+              const AdminFooter(),
             ],
           ),
         );

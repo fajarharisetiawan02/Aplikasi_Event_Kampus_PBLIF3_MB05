@@ -14,7 +14,7 @@ class AdminPengajuanScreen extends StatefulWidget {
 class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
   final _cari = TextEditingController();
   String _cariAktif = ''; // kata pencarian yang sudah diterapkan (tombol Filter atau Enter)
-  int _tab = 1; // 0 semua, 1 menunggu, 2 disetujui, 3 ditolak, 4 dicabut (awalnya Menunggu)
+  int _tab = 0; // 0 semua, 1 menunggu, 2 disetujui, 3 ditolak, 4 dicabut (awalnya Semua)
   int _hal = 0;
   int _perHal = 10;
   int? _urut; // nomor kolom yang dipakai untuk mengurutkan
@@ -80,7 +80,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                   decoration: InputDecoration(
                     hintText: 'Tulis alasannya (dilihat oleh pemohon)',
                     errorText: galat,
-                    border: const OutlineInputBorder(),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
               ],
@@ -164,7 +164,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                   const Text('Tidak ada bukti yang diunggah.', style: TextStyle(fontSize: 13))
                 else
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(16),
                     child: Image.network(
                       p.buktiUrl!,
                       fit: BoxFit.contain,
@@ -295,10 +295,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
         final tampil = semua.skip(hal * _perHal).take(_perHal).toList();
         final menunggu = _hitung(data, StatusPengajuan.menunggu);
 
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-          children: [
-            AdminDuaKolom(
+        return AdminHalamanDuaKolom(
               rail: (horizontal) => AdminDaftarStatus(
                 horizontal: horizontal,
                 item: [
@@ -373,8 +370,6 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                 ),
                 paging: AdminPaging(halaman: hal, jumlah: jumlahHal, onPilih: (i) => setState(() => _hal = i)),
               ),
-            ),
-          ],
         );
       },
     );
