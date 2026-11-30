@@ -22,7 +22,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Timer? _poll;
   Timer? _tick;
   Duration _sisa = Duration.zero;
-  bool _memeriksa = false;
+  bool _memeriksa = false; // ada pemeriksaan berjalan (otomatis atau manual)
+  bool _cekManual = false; // hanya saat tombol ditekan: untuk spinner di tombol
   bool _membatalkan = false;
 
   bool get _menunggu => _ticket.status == TicketStatus.menunggu;
@@ -60,9 +61,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _periksa({bool manual = false}) async {
-    if (_memeriksa || !_menunggu) return;
+    if (!_menunggu || (_memeriksa && !manual)) return;
     _memeriksa = true;
-    if (manual) setState(() {});
+    if (manual) setState(() => _cekManual = true);
 
     try {
       final baru = await TicketService.status(_ticket.registrationId);
@@ -85,7 +86,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       }
     } finally {
       _memeriksa = false;
-      if (manual && mounted) setState(() {});
+      if (manual && mounted) setState(() => _cekManual = false);
     }
   }
 
@@ -236,9 +237,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
             width: double.infinity,
             height: 48,
             child: OutlinedButton(
-              onPressed: _memeriksa ? null : () => _periksa(manual: true),
-              child: _memeriksa
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
+              onPressed: _cekManual ? null : () => _periksa(manual: true),
+              child: _cekManual
+                  ? const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                        SizedBox(width: 10),
+                        Text('Memeriksa...'),
+                      ],
+                    )
                   : const Text('Cek status pembayaran'),
             ),
           ),

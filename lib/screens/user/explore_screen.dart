@@ -100,7 +100,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Explore',
+                            'Jelajah',
                             style: TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.bold,
@@ -162,9 +162,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   child: TextField(
                     controller: _searchController,
                     textInputAction: TextInputAction.search,
+                    textAlignVertical: TextAlignVertical.center,
                     onChanged: (value) => setState(() => _query = value),
                     decoration: InputDecoration(
                       hintText: 'Cari event, seminar, olahraga...',
+                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
                       hintStyle: const TextStyle(
                         color: Color(0xFF94A3B8),
                         fontSize: 13,
@@ -173,18 +175,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         Icons.search_rounded,
                         color: Color(0xFF2563EB),
                       ),
-                      suffixIcon: Container(
-                        margin: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: const Icon(
-                          Icons.tune_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
+                      suffixIcon: _query.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Hapus pencarian',
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                size: 20,
+                                color: Color(0xFF94A3B8),
+                              ),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _query = '');
+                              },
+                            ),
                       border: InputBorder.none,
                     ),
                   ),
@@ -289,22 +293,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF172033),
-                      ),
-                    ),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDBEAFE),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.filter_list_rounded,
-                        size: 18,
-                        color: Color(0xFF2563EB),
                       ),
                     ),
                   ],
@@ -472,7 +460,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     child: Text(
                       event.isLewat
                           ? '${event.kategori} · Selesai'
-                          : event.kategori,
+                          : '${event.kategori} · ${event.isTiket ? 'Tiket' : (event.isTim ? 'Tim' : 'Daftar')}',
                       style: const TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.bold,
@@ -542,10 +530,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ),
                       Text(
                         event.hargaLabel,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF2563EB),
+                          color: event.isGratis
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFF2563EB),
                         ),
                       ),
                     ],

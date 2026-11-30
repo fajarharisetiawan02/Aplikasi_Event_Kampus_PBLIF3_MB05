@@ -141,7 +141,7 @@ class OrganizerDashboardScreen extends StatelessWidget {
     );
   }
 
-  // Pembayaran tunai yang belum dikonfirmasi penyelenggara.
+  // Pembayaran QRIS peserta yang belum selesai.
   Widget _perluKonfirmasiCard() {
     return Material(
       color: Colors.white,
@@ -169,12 +169,12 @@ class OrganizerDashboardScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '5 pembayaran menunggu konfirmasi',
+                      '5 pembayaran belum selesai',
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Tandai lunas setelah menerima uang tunai',
+                      'Peserta belum menyelesaikan pembayaran QRIS',
                       style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                     ),
                   ],
@@ -396,7 +396,7 @@ class OrganizerDashboardScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: gratis ? AppColors.accentOrange : AppColors.primaryBlue,
+                      color: gratis ? const Color(0xFF16A34A) : AppColors.primaryBlue,
                     ),
                   ),
                 ],

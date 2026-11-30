@@ -126,6 +126,8 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
     final ya = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         title: const Text('Hapus panitia'),
         content: Text('Akun panitia ${p.nama} akan dihapus dan tidak bisa lagi memindai tiket. Lanjutkan?'),
         actions: [
@@ -442,6 +444,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),

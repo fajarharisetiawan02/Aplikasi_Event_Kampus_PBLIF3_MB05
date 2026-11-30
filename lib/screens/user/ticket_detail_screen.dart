@@ -53,6 +53,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     final yakin = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Batalkan Pendaftaran'),
         content: const Text('Pendaftaran ini akan dibatalkan dan kuota dikembalikan. Lanjutkan?'),
@@ -197,21 +199,20 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                         if (ticket.isTim) ...[
                           _infoRow(Icons.groups_2_outlined, 'Nama Tim', ticket.namaTim ?? '-'),
                           const SizedBox(height: 12),
+                          _anggotaList(ticket),
+                          const SizedBox(height: 12),
+                        ],
+                        if (ticket.metode == 'gratis')
+                          _infoRow(Icons.payments_outlined, 'Biaya', 'Gratis')
+                        else ...[
+                          _infoRow(Icons.payments_outlined, 'Total', ticket.totalLabel),
+                          const SizedBox(height: 12),
                           _infoRow(
-                            Icons.person_outline_rounded,
-                            'Anggota (${ticket.anggota.length})',
-                            ticket.anggota.map((a) => a.nama).join(', '),
+                            Icons.account_balance_wallet_outlined,
+                            'Pembayaran',
+                            ticket.metodeLabel,
                           ),
-                        ] else
-                          _infoRow(Icons.confirmation_number_outlined, 'Jumlah Tiket', '${ticket.jumlah}'),
-                        const SizedBox(height: 12),
-                        _infoRow(Icons.payments_outlined, 'Total', ticket.totalLabel),
-                        const SizedBox(height: 12),
-                        _infoRow(
-                          Icons.account_balance_wallet_outlined,
-                          'Pembayaran',
-                          ticket.metodeLabel,
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -268,6 +269,66 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       case TicketStatus.dibatalkan:
         return 'Pendaftaran ini sudah dibatalkan';
     }
+  }
+
+  // Daftar anggota tim, satu baris per orang. Anggota pertama adalah ketua.
+  Widget _anggotaList(TicketModel ticket) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Anggota (${ticket.anggota.length})',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey),
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < ticket.anggota.length; i++)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 20,
+                    child: Text('${i + 1}.', style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                  ),
+                  Expanded(
+                    child: Text(
+                      ticket.anggota[i].nama,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                    ),
+                  ),
+                  if (i == 0) _penanda('Ketua'),
+                  if (ticket.anggota[i].keterangan != null) ...[
+                    if (i == 0) const SizedBox(width: 6),
+                    _penanda(ticket.anggota[i].keterangan!),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _penanda(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.primaryBlue.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primaryBlue),
+      ),
+    );
   }
 
   Widget _infoRow(IconData icon, String label, String value) {

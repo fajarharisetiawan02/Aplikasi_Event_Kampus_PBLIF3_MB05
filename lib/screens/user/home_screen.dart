@@ -94,15 +94,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     // Daftar halaman sesuai urutan bottom navigation.
     final List<Widget> pages = [
-      _buildHomeContent(), // index 0: Home
-      const ExploreScreen(), // index 1: Explore
+      _buildHomeContent(), // index 0: Beranda
+      const ExploreScreen(), // index 1: Jelajah
       const TicketScreen(), // index 2: Tiket
       const ProfileScreen(), // index 3: Profil
     ];
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(child: pages[_selectedIndex]),
+      body: SafeArea(top: _selectedIndex != 0, child: pages[_selectedIndex]),
       bottomNavigationBar: _buildBottomNavigation(),
     );
   }
@@ -153,89 +153,7 @@ class _HomeScreenState extends State<HomeScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           // HEADER
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.asset(
-                      'assets/images/logo.png',
-                      width: 46,
-                      height: 46,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'EventIn',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textDark,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Temukan event seru di sekitarmu',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(color: const Color(0xFFE5E7EB)),
-                    ),
-                    child: IconButton(
-                      onPressed: () {},
-                      icon: const Icon(
-                        Icons.notifications_none_rounded,
-                        color: AppColors.textDark,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // GREETING
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Halo, ${widget.userName ?? 'User'} 👋',
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  const Text(
-                    'Mau ikut event apa hari ini?',
-                    style: TextStyle(fontSize: 14, color: Color(0xFF64748B)),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          SliverToBoxAdapter(child: _header()),
 
           // KATEGORI
           SliverToBoxAdapter(
@@ -294,7 +212,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Padding(
               padding: const EdgeInsets.only(top: 14),
               child: SizedBox(
-                height: 270,
+                height: 256,
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   scrollDirection: Axis.horizontal,
@@ -342,6 +260,142 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SliverToBoxAdapter(child: SizedBox(height: 20)),
         ],
+      ),
+    );
+  }
+
+  // =========================
+  // HEADER BERANDA
+  // =========================
+
+  static const Color _warnaGratis = Color(0xFF16A34A);
+
+  Widget _header() {
+    final nama = (widget.userName ?? '').trim();
+    final panggilan = nama.isEmpty ? 'Kamu' : nama.split(' ').first;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        MediaQuery.of(context).padding.top + 16,
+        20,
+        22,
+      ),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1D4ED8), AppColors.primaryBlue],
+        ),
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(28),
+          bottomRight: Radius.circular(28),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(11),
+                  child: Image.asset(
+                    'assets/images/logo.png',
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Halo, $panggilan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Mau ikut event apa hari ini?',
+                      style: TextStyle(fontSize: 12, color: Color(0xFFDBEAFE)),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: IconButton(
+                  onPressed: () {},
+                  icon: const Icon(
+                    Icons.notifications_none_rounded,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          GestureDetector(
+            onTap: () => setState(() => _selectedIndex = 1),
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.search_rounded, color: Color(0xFF94A3B8)),
+                  SizedBox(width: 10),
+                  Text(
+                    'Cari event, kategori, atau lokasi',
+                    style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Penanda jenis event: Tiket / Daftar / Tim.
+  Widget _tipeChip(EventModel event) {
+    final label = event.isTiket ? 'Tiket' : (event.isTim ? 'Tim' : 'Daftar');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: AppColors.primaryBlue,
+        ),
       ),
     );
   }
@@ -486,44 +540,34 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               Positioned(
                 top: 12,
-                right: 12,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.95),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.favorite_border_rounded,
-                    size: 20,
-                    color: AppColors.primaryBlue,
-                  ),
+                left: 12,
+                child: Row(
+                  children: [
+                    if (isGratis) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _warnaGratis,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'GRATIS',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    _tipeChip(event),
+                  ],
                 ),
               ),
-              if (isGratis)
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentYellow,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Text(
-                      'GRATIS',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ),
           Padding(
@@ -584,7 +628,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: isGratis
-                            ? AppColors.accentOrange
+                            ? _warnaGratis
                             : AppColors.primaryBlue,
                       ),
                     ),
@@ -659,7 +703,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                       color: isGratis
-                          ? AppColors.accentOrange
+                          ? _warnaGratis
                           : AppColors.primaryBlue,
                     ),
                   ),
@@ -695,13 +739,13 @@ class _HomeScreenState extends State<HomeScreen> {
               _navItem(
                 icon: Icons.home_outlined,
                 activeIcon: Icons.home_rounded,
-                label: 'Home',
+                label: 'Beranda',
                 index: 0,
               ),
               _navItem(
                 icon: Icons.search_outlined,
                 activeIcon: Icons.search_rounded,
-                label: 'Explore',
+                label: 'Jelajah',
                 index: 1,
               ),
               _navItem(

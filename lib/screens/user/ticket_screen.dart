@@ -29,6 +29,20 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
     super.dispose();
   }
 
+  void _muatUlang() {
+    setState(() => _futureTickets = TicketService.getMyTickets());
+  }
+
+  Future<void> _refresh() async {
+    final data = TicketService.getMyTickets();
+    setState(() => _futureTickets = data);
+    try {
+      await data;
+    } catch (_) {}
+  }
+
+  String _jam(String waktu) => waktu.length >= 5 ? waktu.substring(0, 5) : waktu;
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -70,7 +84,18 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
-                return Center(child: Text('Gagal memuat tiket: ${snapshot.error}', textAlign: TextAlign.center));
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.cloud_off_rounded, size: 56, color: Colors.grey.shade300),
+                      const SizedBox(height: 12),
+                      const Text('Tiket belum bisa dimuat', style: TextStyle(color: Colors.grey)),
+                      const SizedBox(height: 12),
+                      ElevatedButton(onPressed: _muatUlang, child: const Text('Coba lagi')),
+                    ],
+                  ),
+                );
               }
 
               final allTickets = snapshot.data ?? [];
@@ -94,23 +119,38 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
 
   Widget _buildTicketList(List<TicketModel> tickets, {required String emptyText}) {
     if (tickets.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      return RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            Icon(Icons.confirmation_number_outlined, size: 56, color: Colors.grey.shade300),
-            const SizedBox(height: 12),
-            Text(emptyText, style: const TextStyle(color: Colors.grey)),
+            SizedBox(
+              height: 320,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.confirmation_number_outlined, size: 56, color: Colors.grey.shade300),
+                    const SizedBox(height: 12),
+                    Text(emptyText, style: const TextStyle(color: Colors.grey)),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-      itemCount: tickets.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) => _ticketCard(tickets[index]),
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+        itemCount: tickets.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) => _ticketCard(tickets[index]),
+      ),
     );
   }
 
@@ -153,7 +193,14 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                       children: [
                         const Icon(Icons.calendar_today_outlined, size: 12, color: Color(0xFF64748B)),
                         const SizedBox(width: 4),
-                        Text(ticket.eventDate, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                        Expanded(
+                          child: Text(
+                            ticket.eventTime == '-' ? ticket.eventDate : '${ticket.eventDate} · ${_jam(ticket.eventTime)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -168,6 +215,13 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                       ],
                     ),
                     const SizedBox(height: 8),
+                    if (isWaiting && ticket.expiresAt != null) ...[
+                      Text(
+                        'Bayar sebelum ${ticket.expiresAt!.hour.toString().padLeft(2, '0')}:${ticket.expiresAt!.minute.toString().padLeft(2, '0')}',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.accentOrange),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(

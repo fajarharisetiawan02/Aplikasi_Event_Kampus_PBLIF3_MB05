@@ -63,6 +63,8 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
     final ya = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         title: const Text('Hapus event'),
         content: Text('Event "${e.judul}" akan dihapus. Lanjutkan?'),
         actions: [
@@ -354,6 +356,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
+            color: Colors.white,
             borderRadius: BorderRadius.circular(18),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
@@ -451,7 +454,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '${e.terjual} / ${e.kuota} tiket',
+                    '${e.terjual} / ${e.kuota} ${switch (e.tipe) { 'tim' => 'tim', 'tiket' => 'tiket', _ => 'peserta' }}',
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
                   ),
                   Text(
@@ -459,7 +462,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: e.gratis ? AppColors.accentOrange : AppColors.primaryBlue,
+                      color: e.gratis ? const Color(0xFF16A34A) : AppColors.primaryBlue,
                     ),
                   ),
                 ],

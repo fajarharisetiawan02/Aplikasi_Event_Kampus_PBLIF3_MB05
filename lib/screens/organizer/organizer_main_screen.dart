@@ -50,6 +50,8 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
     final yakin = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         title: const Text('Keluar dari akun?'),
         content: const Text('Kamu perlu masuk lagi untuk mengelola event.'),
         actions: [
@@ -71,18 +73,29 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
 
   Widget _profilBaris(IconData ikon, String label, String nilai) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Icon(ikon, size: 20, color: const Color(0xFF94A3B8)),
-          const SizedBox(width: 12),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.primaryBlue.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(ikon, size: 20, color: AppColors.primaryBlue),
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
                 const SizedBox(height: 2),
-                Text(nilai, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                Text(
+                  nilai,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                ),
               ],
             ),
           ),
@@ -96,38 +109,89 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
     final nama = user?.nama ?? '-';
     final organisasi = user?.pengajuan?.organisasi ?? '';
     final jabatan = user?.pengajuan?.jabatan ?? '';
+    final keterangan = [if (jabatan.isNotEmpty) jabatan, if (organisasi.isNotEmpty) organisasi].join(' · ');
 
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       children: [
         const Text('Profil', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textDark)),
         const SizedBox(height: 16),
         Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF1D4ED8), AppColors.primaryBlue],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primaryBlue.withValues(alpha: 0.25),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
           child: Column(
             children: [
-              CircleAvatar(
-                radius: 32,
-                backgroundColor: const Color(0xFFE3EEFD),
+              Container(
+                width: 76,
+                height: 76,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 4),
+                ),
                 child: Text(
                   nama.isNotEmpty ? nama[0].toUpperCase() : '?',
-                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
+                  style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(nama, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark)),
-              const SizedBox(height: 6),
+              const SizedBox(height: 12),
+              Text(
+                nama,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+              ),
+              if (keterangan.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  keterangan,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: Color(0xFFDBEAFE)),
+                ),
+              ],
+              const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(color: const Color(0xFFE8F7EE), borderRadius: BorderRadius.circular(20)),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(20),
+                ),
                 child: const Text(
                   'Penyelenggara',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF145C33)),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
                 ),
               ),
-              const SizedBox(height: 8),
-              const Divider(color: Color(0xFFF1F5F9)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
+            ],
+          ),
+          child: Column(
+            children: [
               _profilBaris(Icons.mail_outline_rounded, 'Email', user?.email ?? '-'),
               if (organisasi.isNotEmpty) _profilBaris(Icons.groups_outlined, 'Organisasi', organisasi),
               if (jabatan.isNotEmpty) _profilBaris(Icons.badge_outlined, 'Jabatan', jabatan),
@@ -141,6 +205,7 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
           label: const Text('Keluar'),
           style: OutlinedButton.styleFrom(
             foregroundColor: const Color(0xFF991B1B),
+            backgroundColor: Colors.white,
             side: const BorderSide(color: Color(0xFFF3C5C5)),
             minimumSize: const Size.fromHeight(48),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

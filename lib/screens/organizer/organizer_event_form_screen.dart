@@ -387,7 +387,9 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           _label('Kategori'),
           DropdownButtonFormField<String>(
             initialValue: _kategori,
-            decoration: _dekor('Pilih kategori'),
+            decoration: _dekor(''),
+            hint: const Text('Pilih kategori', style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8))),
+            style: const TextStyle(fontSize: 13, color: AppColors.textDark),
             borderRadius: BorderRadius.circular(14),
             items: [for (final k in kategoriEvent) DropdownMenuItem(value: k, child: Text(k))],
             onChanged: (v) => setState(() => _kategori = v),
@@ -664,7 +666,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
             style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 14),
-          _label(_tipeAktif == 'tim' ? 'Biaya pendaftaran' : 'Jenis tiket'),
+          _label(_tipeAktif == 'tiket' ? 'Jenis tiket' : 'Biaya pendaftaran'),
           Row(
             children: [
               Expanded(child: _pilihanJenis('Gratis', Icons.card_giftcard_rounded, !_berbayar)),
@@ -860,8 +862,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
             'Jenis',
             switch (_tipeAktif) { 'tiket' => 'Tiket', 'tim' => 'Pendaftaran tim', _ => 'Pendaftaran perorangan' },
           ),
-          _baris(Icons.confirmation_num_outlined, _tipeAktif == 'tim' ? 'Biaya per tim' : 'Harga', harga == 0 ? 'Gratis' : formatRupiah(harga)),
-          _baris(Icons.groups_outlined, 'Kuota', '${_kuota.text.trim()} ${_tipeAktif == 'tim' ? 'tim' : 'tiket'}'),
+          _baris(Icons.confirmation_num_outlined, _tipeAktif == 'tim' ? 'Biaya per tim' : (_tipeAktif == 'daftar' ? 'Biaya' : 'Harga'), harga == 0 ? 'Gratis' : formatRupiah(harga)),
+          _baris(Icons.groups_outlined, 'Kuota', '${_kuota.text.trim()} ${switch (_tipeAktif) { 'tim' => 'tim', 'daftar' => 'peserta', _ => 'tiket' }}'),
           if (_tipeAktif == 'tim')
             _baris(Icons.group_add_outlined, 'Anggota per tim', '${_minAnggota.text.trim()} - ${_maxAnggota.text.trim()} orang'),
           if (_deskripsi.text.trim().isNotEmpty) ...[
@@ -885,7 +887,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           Icon(icon, size: 16, color: const Color(0xFF64748B)),
           const SizedBox(width: 10),
           SizedBox(
-            width: 64,
+            width: 96,
             child: Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
           ),
           Expanded(

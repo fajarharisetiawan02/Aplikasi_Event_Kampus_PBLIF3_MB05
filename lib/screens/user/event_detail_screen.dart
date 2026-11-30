@@ -109,16 +109,19 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryBlue.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              event.kategori,
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
-                            ),
+                          Row(
+                            children: [
+                              _chip(event.kategori, AppColors.primaryBlue),
+                              const SizedBox(width: 8),
+                              _chip(
+                                event.isTiket ? 'Tiket' : (event.isTim ? 'Tim' : 'Daftar'),
+                                const Color(0xFF475569),
+                              ),
+                              if (event.isGratis) ...[
+                                const SizedBox(width: 8),
+                                _chip('Gratis', const Color(0xFF16A34A)),
+                              ],
+                            ],
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -133,9 +136,20 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            event.deskripsi,
-                            style: const TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF475569)),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              boxShadow: [
+                                BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
+                              ],
+                            ),
+                            child: Text(
+                              event.deskripsi,
+                              style: const TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF475569)),
+                            ),
                           ),
                           const SizedBox(height: 16),
                         ],
@@ -149,6 +163,42 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           _bottomBar(event),
         ],
       ),
+    );
+  }
+
+  Widget _chip(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
+      ),
+    );
+  }
+
+  // Kolom isian di form pendaftaran tim: kotak bersudut membulat, seragam.
+  InputDecoration _isian(String hint, {IconData? icon}) {
+    OutlineInputBorder garis(Color warna) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: warna),
+        );
+
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
+      counterText: '',
+      isDense: true,
+      filled: true,
+      fillColor: const Color(0xFFF8FAFC),
+      prefixIcon: icon == null ? null : Icon(icon, size: 18, color: const Color(0xFF94A3B8)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: garis(const Color(0xFFE2E8F0)),
+      enabledBorder: garis(const Color(0xFFE2E8F0)),
+      focusedBorder: garis(AppColors.primaryBlue),
     );
   }
 
@@ -168,9 +218,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           _infoRow(Icons.access_time_rounded, 'Waktu', event.waktu ?? '-'),
           _infoRow(Icons.location_on_outlined, 'Lokasi', event.lokasi),
           _infoRow(Icons.person_outline_rounded, 'Penyelenggara', event.organizer.isEmpty ? '-' : event.organizer),
+          if (event.isTim && event.minAnggota != null && event.maxAnggota != null)
+            _infoRow(
+              Icons.groups_2_outlined,
+              'Anggota tim',
+              event.minAnggota == event.maxAnggota
+                  ? '${event.minAnggota} orang'
+                  : '${event.minAnggota}-${event.maxAnggota} orang',
+            ),
           _infoRow(
             Icons.event_seat_outlined,
-            'Sisa kuota',
+            event.isTim ? 'Sisa kuota tim' : 'Sisa kuota',
             event.isHabis ? 'Habis' : '${event.sisaKuota} dari ${event.kuota}',
           ),
           if (event.punyaNarahubung) _narahubungRow(event),
@@ -417,7 +475,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       enabled: !loading,
                       textCapitalization: TextCapitalization.words,
                       maxLength: 60,
-                      decoration: const InputDecoration(hintText: 'Contoh: Garuda FC', counterText: ''),
+                      decoration: _isian('Contoh: Garuda FC', icon: Icons.groups_2_outlined),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -434,7 +492,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     const SizedBox(height: 8),
                     for (var i = 0; i < anggota.length; i++)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: Row(
                           children: [
                             Expanded(
@@ -442,9 +500,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                 controller: anggota[i],
                                 enabled: !loading,
                                 textCapitalization: TextCapitalization.words,
-                                decoration: InputDecoration(
-                                  hintText: i == 0 ? 'Nama lengkap (ketua tim)' : 'Nama lengkap anggota ${i + 1}',
-                                  isDense: true,
+                                decoration: _isian(
+                                  i == 0 ? 'Nama lengkap (ketua tim)' : 'Nama lengkap anggota ${i + 1}',
+                                  icon: Icons.person_outline_rounded,
                                 ),
                               ),
                             ),
