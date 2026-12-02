@@ -41,7 +41,10 @@ class AuthService {
           : <String, dynamic>{};
 
       if (res.statusCode >= 200 && res.statusCode < 300) return body;
-      throw AuthException(_errorMessage(body));
+      throw AuthException(
+        _errorMessage(body),
+        perluVerifikasi: body['perlu_verifikasi'] == true,
+      );
     } on AuthException {
       rethrow;
     } on TimeoutException {
@@ -82,11 +85,35 @@ class AuthService {
           'email': email,
           'password': password,
           'no_hp': noHp,
-          'nim': nim,
+          if (nim.isNotEmpty) 'nim': nim, // NIM/NIP opsional
         }),
       ),
     );
     return _parseUser(body);
+  }
+
+  // Verifikasi email dengan kode OTP 6 angka
+  static Future<void> verifyOtp({
+    required String email,
+    required String kode,
+  }) async {
+    await _send(
+      () => http.post(
+        Uri.parse('$baseUrl/verifikasi-otp'),
+        headers: _headers,
+        body: jsonEncode({'email': email, 'kode': kode}),
+      ),
+    );
+  }
+
+  static Future<void> resendOtp({required String email}) async {
+    await _send(
+      () => http.post(
+        Uri.parse('$baseUrl/kirim-ulang-otp'),
+        headers: _headers,
+        body: jsonEncode({'email': email}),
+      ),
+    );
   }
 
   // READ
@@ -177,7 +204,9 @@ class AuthService {
 
 class AuthException implements Exception {
   final String message;
-  AuthException(this.message);
+  // true bila server menolak login karena email belum diverifikasi
+  final bool perluVerifikasi;
+  AuthException(this.message, {this.perluVerifikasi = false});
 
   @override
   String toString() => message;

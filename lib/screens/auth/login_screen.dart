@@ -4,6 +4,7 @@ import '../organizer/organizer_main_screen.dart';
 import '../../services/auth_service.dart';
 import '../../utils/app_colors.dart';
 import 'auth_widgets.dart';
+import 'otp_screen.dart';
 import 'register_screen.dart';
 import '../panitia/panitia_scan_screen.dart';
 import '../user/home_screen.dart';
@@ -76,6 +77,16 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } on AuthException catch (e) {
       if (!mounted) return;
+      // Akun belum diverifikasi: arahkan ke layar OTP dan kirim kode baru.
+      if (e.perluVerifikasi) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => OtpScreen(email: _emailController.text.trim(), kirimOtomatis: true),
+          ),
+        );
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message), backgroundColor: Colors.red),
       );

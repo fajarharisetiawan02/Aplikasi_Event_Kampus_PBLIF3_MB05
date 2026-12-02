@@ -3,6 +3,7 @@ import '../../services/auth_service.dart';
 import '../../utils/app_colors.dart';
 import 'auth_widgets.dart';
 import 'login_screen.dart';
+import 'otp_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   final String? eventTitle;
@@ -56,7 +57,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final user = await AuthService.register(
+      await AuthService.register(
         nama: _namaController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
@@ -65,14 +66,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
 
       if (!mounted) return;
+      final email = _emailController.text.trim();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Akun berhasil dibuat. Silakan masuk, ${user.nama}!'), backgroundColor: Colors.green),
+        SnackBar(content: Text('Akun dibuat. Kode verifikasi dikirim ke $email.'), backgroundColor: Colors.green),
       );
 
-      Navigator.pushAndRemoveUntil(
+      Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
+        MaterialPageRoute(builder: (_) => OtpScreen(email: email)),
       );
     } on AuthException catch (e) {
       if (!mounted) return;

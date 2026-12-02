@@ -15,12 +15,14 @@ class User extends Authenticatable
     // is_admin dan roles sengaja tidak masuk fillable supaya tidak bisa diisi dari request
     protected $fillable = ['nama', 'email', 'password', 'nim', 'no_hp'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'otp_hash'];
 
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
+            'otp_expires_at' => 'datetime',
+            'otp_sent_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
             'roles' => 'array',
@@ -45,6 +47,13 @@ class User extends Authenticatable
     public function isPanitia(): bool
     {
         return in_array('panitia', $this->roles ?? [], true);
+    }
+
+    // Akun yang baru mendaftar menyimpan kode OTP sampai emailnya diverifikasi.
+    // Akun lama dan akun panitia tidak punya kode ini, jadi tidak terpengaruh.
+    public function menungguVerifikasi(): bool
+    {
+        return $this->otp_hash !== null;
     }
 
     public function toApiArray(?string $token = null): array
