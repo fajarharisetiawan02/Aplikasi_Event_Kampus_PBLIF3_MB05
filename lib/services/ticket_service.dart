@@ -20,7 +20,7 @@ class TicketService {
     final body = await ApiClient.post('/events/$eventId/register', body: {
       'jumlah': jumlah,
       'metode': metode,
-      if (namaTim != null) 'nama_tim': namaTim,
+      'nama_tim': ?namaTim,
       if (anggota != null) 'anggota': anggota.map((a) => a.toJson()).toList(),
     });
     return TicketModel.fromJson(Map<String, dynamic>.from(body['data']));

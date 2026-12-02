@@ -39,7 +39,8 @@ class EventBannerTest extends TestCase
 
         $res->assertCreated();
         $url = $res->json('data.banner_url');
-        $this->assertStringContainsString('/storage/banners/', $url);
+        // Banner dilayani lewat rute API (api/banners) supaya mendapat header CORS untuk Flutter web.
+        $this->assertStringContainsString('/api/banners/', $url);
         Storage::disk('public')->assertExists('banners/' . basename($url));
     }
 
@@ -88,7 +89,7 @@ class EventBannerTest extends TestCase
 
         $res->assertCreated();
         $this->assertSame('storage/banners/abc.jpg', Event::first()->getRawOriginal('banner_url'));
-        $this->assertStringEndsWith('/storage/banners/abc.jpg', $res->json('data.banner_url'));
+        $this->assertStringEndsWith('/api/banners/abc.jpg', $res->json('data.banner_url'));
         $this->assertStringStartsWith('http', $res->json('data.banner_url'));
     }
 }
