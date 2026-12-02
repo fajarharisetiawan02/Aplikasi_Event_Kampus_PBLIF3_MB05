@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../utils/app_colors.dart';
-import '../../utils/app_nav.dart';
+import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import '../auth/login_screen.dart';
 import '../organizer/organizer_main_screen.dart';
@@ -58,6 +58,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (updated == true && mounted) {
       setState(() => _user = AuthService.currentUser);
     }
+  }
+
+  void _ubahPassword() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
+    );
   }
 
   Future<void> _logout() async {
@@ -129,12 +136,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     passwordController.dispose();
   }
 
-  void _soon(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = _user;
@@ -157,21 +158,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 14),
           _organizerCard(user),
           const SizedBox(height: 22),
-          _sectionLabel('Aktivitas'),
-          _card([
-            _menuTile(
-              icon: Icons.confirmation_num_outlined,
-              title: 'Tiket Saya',
-              onTap: () => AppNav.tabRequest.value = 2,
-            ),
-          ]),
-          const SizedBox(height: 22),
           _sectionLabel('Akun'),
           _card([
             _menuTile(
               icon: Icons.edit_outlined,
               title: 'Edit Profil',
               onTap: _edit,
+            ),
+            _divider(),
+            _menuTile(
+              icon: Icons.lock_outline_rounded,
+              title: 'Ubah Password',
+              onTap: _ubahPassword,
             ),
             _divider(),
             _menuTile(
@@ -200,28 +198,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // =========================
 
   Widget _topBar() {
-    return Row(
-      children: [
-        const Expanded(
-          child: Text(
-            'Profil',
-            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.textDark),
-          ),
-        ),
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
-          ),
-          child: IconButton(
-            onPressed: () => _soon('Pengaturan segera hadir'),
-            icon: const Icon(Icons.settings_outlined, color: AppColors.textDark, size: 22),
-          ),
-        ),
-      ],
+    return const Text(
+      'Profil',
+      style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.textDark),
     );
   }
 
@@ -351,7 +330,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              if (lencana != null) lencana,
+              ?lencana,
               if (onTap != null) const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
             ],
           ),
