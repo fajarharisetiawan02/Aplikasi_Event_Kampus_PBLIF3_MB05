@@ -2,36 +2,69 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\OtpVerifikasi;
 use App\Models\Panitia;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
+    // Kode OTP verifikasi email
+    private const OTP_MENIT = 10;       // masa berlaku kode
+    private const OTP_JEDA_DETIK = 60;  // jarak minimal antar permintaan kode baru
+    private const OTP_MAKS_SALAH = 5;   // batas salah memasukkan kode sebelum harus minta kode baru
+
     // CREATE: register
     public function register(Request $request): JsonResponse
     {
+        // Email yang masih menunggu verifikasi belum dianggap terdaftar, jadi boleh daftar ulang.
+        $menunggu = User::where('email', strtolower((string) $request->input('email')))
+            ->whereNotNull('otp_hash')
+            ->first();
+
         $data = $request->validate([
             'nama' => ['required', 'string', 'min:3', 'max:100'],
-            'nim' => ['required', 'regex:/^[0-9]{6,15}$/', 'unique:users,nim'],
-            'email' => ['required', 'email', 'max:100', 'unique:users,email'],
+            'nim' => ['nullable', 'regex:/^[0-9]{6,15}$/', Rule::unique('users', 'nim')->ignore($menunggu?->id)],
+            'email' => ['required', 'email', 'max:100', Rule::unique('users', 'email')->ignore($menunggu?->id)],
             'no_hp' => ['required', 'regex:/^[0-9]{9,13}$/'],
             'password' => ['required', 'string', 'min:6'],
+        ], [
+            'email.unique' => 'Email sudah terdaftar.',
+            'nim.unique' => 'NIM/NIP sudah terdaftar.',
         ]);
 
         $data['email'] = strtolower($data['email']);
 
-        $user = User::create($data);
-        $user->forceFill(['roles' => ['user']])->save();
+        if ($menunggu) {
+            // Daftar ulang: data lama diganti, lalu kode baru dikirim. Jeda yang sama dengan kirim ulang.
+            $sisa = $this->sisaJeda($menunggu);
 
-        $token = $user->createToken('mobile')->plainTextToken;
+            if ($sisa > 0) {
+                return response()->json([
+                    'message' => "Tunggu {$sisa} detik sebelum mendaftar ulang.",
+                    'tunggu_detik' => $sisa,
+                ], 429);
+            }
+
+            $menunggu->fill($data)->save();
+            $user = $menunggu;
+        } else {
+            $user = User::create($data);
+            $user->forceFill(['roles' => ['user']])->save();
+        }
+
+        // Akun baru belum bisa login sampai emailnya diverifikasi dengan kode OTP.
+        $terkirim = $this->kirimOtp($user);
 
         return response()->json([
-            'message' => 'Akun berhasil dibuat.',
-            'data' => $user->toApiArray($token),
+            'message' => 'Akun berhasil dibuat. Masukkan kode verifikasi yang dikirim ke email.',
+            'email_terkirim' => $terkirim,
+            'perlu_verifikasi' => true,
+            'data' => $user->toApiArray(),
         ], 201);
     }
 
@@ -47,6 +80,13 @@ class AuthController extends Controller
 
         if (! $user || ! Hash::check($request->password, $user->password)) {
             return response()->json(['message' => 'Email atau password salah.'], 401);
+        }
+
+        if ($user->menungguVerifikasi()) {
+            return response()->json([
+                'message' => 'Email belum diverifikasi. Masukkan kode yang dikirim ke emailmu.',
+                'perlu_verifikasi' => true,
+            ], 403);
         }
 
         if ($user->isPanitia() && $user->panitia?->nonaktif_at) {
@@ -66,6 +106,109 @@ class AuthController extends Controller
         ]);
     }
 
+    // UPDATE: verifikasi email dengan kode OTP
+    public function verifikasiOtp(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'kode' => ['required', 'digits:6'],
+        ]);
+
+        $user = User::where('email', strtolower($data['email']))->first();
+
+        if (! $user || ! $user->menungguVerifikasi()) {
+            return response()->json(['message' => 'Kode salah atau sudah kedaluwarsa.'], 422);
+        }
+
+        if ($user->otp_attempts >= self::OTP_MAKS_SALAH) {
+            return response()->json(['message' => 'Terlalu banyak kode yang salah. Minta kode baru.'], 429);
+        }
+
+        if ($user->otp_expires_at === null || $user->otp_expires_at->isPast()) {
+            return response()->json(['message' => 'Kode sudah kedaluwarsa. Minta kode baru.'], 422);
+        }
+
+        if (! Hash::check($data['kode'], $user->otp_hash)) {
+            $user->increment('otp_attempts');
+
+            return response()->json(['message' => 'Kode salah.'], 422);
+        }
+
+        $user->forceFill([
+            'email_verified_at' => now(),
+            'otp_hash' => null,
+            'otp_expires_at' => null,
+            'otp_sent_at' => null,
+            'otp_attempts' => 0,
+        ])->save();
+
+        return response()->json(['message' => 'Email berhasil diverifikasi. Silakan masuk.']);
+    }
+
+    // CREATE: kirim ulang kode OTP
+    public function kirimUlangOtp(Request $request): JsonResponse
+    {
+        $data = $request->validate(['email' => ['required', 'email']]);
+
+        $user = User::where('email', strtolower($data['email']))->first();
+
+        // Jawaban sama untuk email yang tidak dikenal, supaya daftar email tidak bisa ditebak.
+        $umum = response()->json(['message' => 'Jika email terdaftar dan belum diverifikasi, kode baru dikirim.']);
+
+        if (! $user || ! $user->menungguVerifikasi()) {
+            return $umum;
+        }
+
+        $sisa = $this->sisaJeda($user);
+
+        if ($sisa > 0) {
+            return response()->json([
+                'message' => "Tunggu {$sisa} detik sebelum meminta kode baru.",
+                'tunggu_detik' => $sisa,
+            ], 429);
+        }
+
+        $terkirim = $this->kirimOtp($user);
+
+        return response()->json([
+            'message' => 'Kode baru dikirim ke email.',
+            'email_terkirim' => $terkirim,
+        ]);
+    }
+
+    // Sisa detik sebelum boleh meminta kode baru (0 kalau sudah boleh).
+    private function sisaJeda(User $user): int
+    {
+        if ($user->otp_sent_at === null) {
+            return 0;
+        }
+
+        return max(0, $user->otp_sent_at->copy()->addSeconds(self::OTP_JEDA_DETIK)->timestamp - now()->timestamp);
+    }
+
+    // Membuat kode 6 angka, menyimpannya sebagai hash, lalu mengirimkannya ke email.
+    private function kirimOtp(User $user): bool
+    {
+        $kode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+        $user->forceFill([
+            'otp_hash' => Hash::make($kode),
+            'otp_expires_at' => now()->addMinutes(self::OTP_MENIT),
+            'otp_sent_at' => now(),
+            'otp_attempts' => 0,
+        ])->save();
+
+        try {
+            Mail::to($user->email)->send(new OtpVerifikasi($user->nama, $kode, self::OTP_MENIT));
+
+            return true;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
     // READ: lihat profil
     public function profile(Request $request): JsonResponse
     {
@@ -81,7 +224,7 @@ class AuthController extends Controller
 
         $data = $request->validate([
             'nama' => ['required', 'string', 'min:3', 'max:100'],
-            'nim' => ['required', 'regex:/^[0-9]{6,15}$/', Rule::unique('users', 'nim')->ignore($user->id)],
+            'nim' => ['nullable', 'regex:/^[0-9]{6,15}$/', Rule::unique('users', 'nim')->ignore($user->id)],
             'no_hp' => ['required', 'regex:/^[0-9]{9,13}$/'],
         ]);
 

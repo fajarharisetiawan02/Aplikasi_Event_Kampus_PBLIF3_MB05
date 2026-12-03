@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\PanitiaController;
 use App\Http\Controllers\PanitiaScanController;
@@ -8,7 +9,9 @@ use App\Http\Controllers\PengajuanPenyelenggaraController;
 use App\Http\Controllers\RegistrationController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/register', [AuthController::class, 'register']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+Route::post('/verifikasi-otp', [AuthController::class, 'verifikasiOtp'])->middleware('throttle:10,1');
+Route::post('/kirim-ulang-otp', [AuthController::class, 'kirimUlangOtp'])->middleware('throttle:5,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
 Route::get('/events', [EventController::class, 'index']);
@@ -22,6 +25,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::get('/my-events', [EventController::class, 'mine']);
+    Route::get('/dashboard/penyelenggara', [DashboardController::class, 'penyelenggara']);
     Route::post('/events/banner', [EventController::class, 'uploadBanner']);
     Route::post('/events', [EventController::class, 'store']);
     Route::put('/events/{event}', [EventController::class, 'update'])->whereNumber('event');
