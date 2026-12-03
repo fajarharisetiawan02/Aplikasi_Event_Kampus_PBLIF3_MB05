@@ -24,6 +24,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
+  // Dipakai sekali: membuka Jelajah dengan keyboard langsung aktif di kolom cari.
+  bool _fokusCari = false;
+
   final List<Map<String, dynamic>> categories = eventCategoryItems;
 
   List<EventModel> _events = [];
@@ -93,9 +96,12 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     // Daftar halaman sesuai urutan bottom navigation.
+    final fokusCari = _fokusCari;
+    _fokusCari = false;
+
     final List<Widget> pages = [
       _buildHomeContent(), // index 0: Beranda
-      const ExploreScreen(), // index 1: Jelajah
+      ExploreScreen(fokusCari: fokusCari), // index 1: Jelajah
       const TicketScreen(), // index 2: Tiket
       const ProfileScreen(), // index 3: Profil
     ];
@@ -355,7 +361,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 18),
           GestureDetector(
-            onTap: () => setState(() => _selectedIndex = 1),
+            onTap: () => setState(() {
+              _fokusCari = true;
+              _selectedIndex = 1;
+            }),
             child: Container(
               height: 48,
               padding: const EdgeInsets.symmetric(horizontal: 14),

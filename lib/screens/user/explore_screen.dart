@@ -7,7 +7,10 @@ import '../../widgets/event_image.dart';
 import 'event_detail_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
-  const ExploreScreen({super.key});
+  // true saat dibuka dari kolom cari di Beranda: keyboard langsung aktif.
+  final bool fokusCari;
+
+  const ExploreScreen({super.key, this.fokusCari = false});
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -19,6 +22,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final List<String> categories = ['Semua', ...eventCategoryNames];
 
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   String _query = '';
 
   List<EventModel> events = [];
@@ -29,11 +33,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void initState() {
     super.initState();
     _loadEvents();
+    // ikon cari berubah warna saat kolom aktif
+    _searchFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
+    if (widget.fokusCari) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchFocus.requestFocus();
+      });
+    }
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -90,51 +104,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             // HEADER
-            SliverToBoxAdapter(
+            const SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                child: Row(
+                padding: EdgeInsets.fromLTRB(20, 20, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Jelajah',
-                            style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF172033),
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Temukan event menarik untuk kamu',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
+                    Text(
+                      'Jelajah',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF172033),
                       ),
                     ),
-
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: const Color(0xFFE5E7EB),
-                        ),
-                      ),
-                      child: IconButton(
-                        onPressed: () {},
-                        icon: const Icon(
-                          Icons.notifications_none_rounded,
-                          color: Color(0xFF172033),
-                        ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Temukan event menarik untuk kamu',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -147,10 +136,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
                 child: Container(
-                  height: 52,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.04),
@@ -159,38 +148,61 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ),
                     ],
                   ),
-                  child: TextField(
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    textAlignVertical: TextAlignVertical.center,
-                    onChanged: (value) => setState(() => _query = value),
-                    decoration: InputDecoration(
-                      hintText: 'Cari event, seminar, olahraga...',
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                      hintStyle: const TextStyle(
-                        color: Color(0xFF94A3B8),
-                        fontSize: 13,
-                      ),
-                      prefixIcon: const Icon(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    children: [
+                      Icon(
                         Icons.search_rounded,
-                        color: Color(0xFF2563EB),
+                        color: _searchFocus.hasFocus
+                            ? const Color(0xFF2563EB)
+                            : const Color(0xFF94A3B8),
                       ),
-                      suffixIcon: _query.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Hapus pencarian',
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                size: 20,
-                                color: Color(0xFF94A3B8),
-                              ),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _query = '');
-                              },
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          focusNode: _searchFocus,
+                          textInputAction: TextInputAction.search,
+                          onChanged: (value) => setState(() => _query = value),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF172033),
+                          ),
+                          decoration: const InputDecoration(
+                            isCollapsed: true,
+                            filled: false,
+                            // Tema aplikasi memberi garis pada kolom isian. Di sini semuanya dimatikan
+                            // karena garis kolom sudah dibuat oleh kotak putih di luarnya.
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            errorBorder: InputBorder.none,
+                            focusedErrorBorder: InputBorder.none,
+                            hintText: 'Cari event, kategori, atau lokasi',
+                            hintStyle: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF94A3B8),
                             ),
-                      border: InputBorder.none,
-                    ),
+                          ),
+                        ),
+                      ),
+                      if (_query.isNotEmpty)
+                        GestureDetector(
+                          onTap: () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          },
+                          child: const Padding(
+                            padding: EdgeInsets.only(left: 8),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 20,
+                              color: Color(0xFF94A3B8),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
