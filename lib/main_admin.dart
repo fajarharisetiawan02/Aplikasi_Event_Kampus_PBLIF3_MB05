@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'screens/admin/admin_login_screen.dart';
-import 'utils/app_colors.dart';
+import 'utils/app_theme.dart';
 
 // Pintu masuk admin (web). Jalankan dengan:
 //   flutter run -t lib/main_admin.dart -d chrome
@@ -35,31 +35,13 @@ class AdminApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dasar = ThemeData(
-      useMaterial3: true,
-      colorSchemeSeed: AppColors.primaryBlue,
-      scaffoldBackgroundColor: AppColors.background,
-      fontFamily: 'Selawik',
-    );
+    final dasar = AppTheme.light(fontFamily: 'Selawik');
 
     return MaterialApp(
       title: 'EventIn Admin',
       debugShowCheckedModeBanner: false,
-      theme: dasar.copyWith(
-        textTheme: _rapat(dasar.textTheme),
-        // Semua dialog putih polos, tanpa semu warna dari Material 3.
-        dialogTheme: DialogThemeData(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          titleTextStyle: const TextStyle(
-            fontFamily: 'Selawik',
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
-          ),
-        ),
-      ),
+      // Teks dibuat rapat seperti web, selebihnya memakai tema yang sama dengan aplikasi mobile.
+      theme: dasar.copyWith(textTheme: _rapat(dasar.textTheme)),
       home: const AdminLoginScreen(),
     );
   }
