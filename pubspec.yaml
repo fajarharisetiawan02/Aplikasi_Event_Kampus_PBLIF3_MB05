@@ -86,12 +86,25 @@ flutter:
     - assets/images/seminar_teknologi.png
     - assets/images/futsal_kampus.png
 
-  # Font Selawik (pengganti Segoe UI, lisensi OFL) untuk tampilan web admin
+  # Font DM Sans dan Inter (lisensi OFL) untuk tampilan web admin
   fonts:
-    - family: Selawik
+    - family: DM Sans
       fonts:
-        - asset: assets/fonts/Selawik-Regular.ttf
-        - asset: assets/fonts/Selawik-Bold.ttf
+        - asset: assets/fonts/DMSans-Regular.ttf
+        - asset: assets/fonts/DMSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/DMSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/DMSans-Bold.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
 
   # An image asset can refer to one or more resolution-specific "variants", see

@@ -35,7 +35,11 @@ class AdminApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dasar = AppTheme.light(fontFamily: 'Selawik');
+    // DM Sans (dibundel); kalau ada huruf yang tidak tersedia, jatuh ke Inter.
+    final tema = AppTheme.light(fontFamily: 'DM Sans');
+    final dasar = tema.copyWith(
+      textTheme: tema.textTheme.apply(fontFamilyFallback: const ['Inter']),
+    );
 
     return MaterialApp(
       title: 'EventIn Admin',
