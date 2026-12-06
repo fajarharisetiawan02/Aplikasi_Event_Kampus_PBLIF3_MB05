@@ -5,6 +5,10 @@ import '../../services/auth_service.dart';
 import '../../services/peserta_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/organizer_participant_store.dart' show StatusPeserta, labelStatus, permintaanFilterPeserta;
+import '../../widgets/detail_parts.dart';
+import '../../widgets/list_controls.dart';
+import '../../widgets/state_views.dart';
+import '../../utils/app_text.dart';
 
 class OrganizerParticipantScreen extends StatefulWidget {
   const OrganizerParticipantScreen({super.key});
@@ -91,38 +95,31 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
   Color _warnaTeks(StatusPeserta s) {
     switch (s) {
       case StatusPeserta.menunggu:
-        return const Color(0xFF8A4B00);
+        return AppColors.warningDark;
       case StatusPeserta.lunas:
-        return const Color(0xFF145C33);
+        return AppColors.successDark;
       case StatusPeserta.hadir:
         return const Color(0xFF0C447C);
       case StatusPeserta.batal:
-        return const Color(0xFF64748B);
+        return AppColors.textMuted;
     }
   }
 
   Color _warnaLatar(StatusPeserta s) {
     switch (s) {
       case StatusPeserta.menunggu:
-        return const Color(0xFFFFF4E0);
+        return AppColors.warningSoft;
       case StatusPeserta.lunas:
-        return const Color(0xFFE8F7EE);
+        return AppColors.successSoft;
       case StatusPeserta.hadir:
-        return const Color(0xFFE3EEFD);
+        return AppColors.infoSoft;
       case StatusPeserta.batal:
-        return const Color(0xFFF1F5F9);
+        return AppColors.surfaceMuted;
     }
   }
 
   Widget _badge(StatusPeserta s) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(color: _warnaLatar(s), borderRadius: BorderRadius.circular(20)),
-      child: Text(
-        labelStatus(s),
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _warnaTeks(s)),
-      ),
-    );
+    return StatusBadge(label: labelStatus(s), textColor: _warnaTeks(s), bgColor: _warnaLatar(s));
   }
 
   // =========================
@@ -151,17 +148,17 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
             children: [
               const Text(
                 'Peserta',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                style: AppText.pageTitle,
               ),
               const SizedBox(height: 2),
               Text(
                 '${dalamEvent.length} peserta',
-                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                style: AppText.caption,
               ),
               const SizedBox(height: 14),
-              _kolomCari(),
+              AppSearchField(controller: _searchController, hint: 'Cari nama atau NIM', onChanged: (_) => setState(() {})),
               const SizedBox(height: 10),
-              _pemilihEvent(),
+              SelectorBox(label: _event == null ? 'Semua event' : _judulEvent(_event!), onTap: _pilihEvent),
               const SizedBox(height: 10),
             ],
           ),
@@ -184,13 +181,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
           padding: const EdgeInsets.all(20),
           children: [
             const SizedBox(height: 60),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 12),
-            Center(child: TextButton(onPressed: _muat, child: const Text('Coba lagi'))),
+            ErrorState(message: _error!, onRetry: _muat),
           ],
         ),
       );
@@ -202,13 +193,8 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: const [
-                SizedBox(height: 80),
-                Center(
-                  child: Text(
-                    'Peserta tidak ditemukan.',
-                    style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                  ),
-                ),
+                SizedBox(height: 60),
+                EmptyState(icon: Icons.groups_outlined, title: 'Peserta tidak ditemukan'),
               ],
             )
           : ListView.builder(
@@ -220,66 +206,6 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                 child: _kartu(tampil[i]),
               ),
             ),
-    );
-  }
-
-  Widget _kolomCari() {
-    OutlineInputBorder garis(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: c),
-        );
-
-    return TextField(
-      controller: _searchController,
-      onChanged: (_) => setState(() {}),
-      style: const TextStyle(fontSize: 14),
-      decoration: InputDecoration(
-        hintText: 'Cari nama atau NIM',
-        hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-        prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF94A3B8)),
-        suffixIcon: _searchController.text.isEmpty
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.close_rounded, size: 18),
-                onPressed: () => setState(_searchController.clear),
-              ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        border: garis(const Color(0xFFE5EAF5)),
-        enabledBorder: garis(const Color(0xFFE5EAF5)),
-        focusedBorder: garis(AppColors.primaryBlue),
-      ),
-    );
-  }
-
-  Widget _pemilihEvent() {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: _pilihEvent,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE5EAF5)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.event_note_outlined, size: 16, color: AppColors.primaryBlue),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                _event == null ? 'Semua event' : _judulEvent(_event!),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
-              ),
-            ),
-            const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Color(0xFF64748B)),
-          ],
-        ),
-      ),
     );
   }
 
@@ -299,7 +225,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
             children: [
               const Text(
                 'Pilih event',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                style: AppText.sectionTitle,
               ),
               const SizedBox(height: 6),
               for (final e in pilihan)
@@ -325,31 +251,11 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
     int hitung(StatusPeserta? s) =>
         s == null ? dalamEvent.length : dalamEvent.where((p) => p.status == s).length;
 
-    Widget chip(String label, StatusPeserta? s) {
-      final aktif = _status == s;
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: GestureDetector(
+    Widget chip(String label, StatusPeserta? s) => ChoicePill(
+          label: '$label (${hitung(s)})',
+          selected: _status == s,
           onTap: () => setState(() => _status = s),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: BoxDecoration(
-              color: aktif ? AppColors.primaryBlue : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: aktif ? AppColors.primaryBlue : const Color(0xFFDCE7FB)),
-            ),
-            child: Text(
-              '$label (${hitung(s)})',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: aktif ? Colors.white : AppColors.textDark,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+        );
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -388,10 +294,10 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
             children: [
               CircleAvatar(
                 radius: 20,
-                backgroundColor: const Color(0xFFE3EEFD),
+                backgroundColor: AppColors.infoSoft,
                 child: Text(
                   p.nama.isEmpty ? '?' : p.nama.substring(0, 1).toUpperCase(),
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
                 ),
               ),
               const SizedBox(width: 12),
@@ -403,14 +309,14 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                       p.nama,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                      style: AppText.cardTitle,
                     ),
                     const SizedBox(height: 3),
                     Text(
                       '${p.nim.isEmpty ? '-' : p.nim} · ${_judulEvent(p.eventId)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                      style: AppText.tiny,
                     ),
                   ],
                 ),
@@ -468,7 +374,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tidak')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Batalkan', style: TextStyle(color: Color(0xFFD32F2F))),
+            child: const Text('Batalkan', style: TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -501,42 +407,36 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(2)),
-                  ),
-                ),
+                const SheetHandle(),
                 const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
                       child: Text(
                         p.nama,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                        style: AppText.sectionTitle,
                       ),
                     ),
                     _badge(p.status),
                   ],
                 ),
                 const SizedBox(height: 10),
-                _baris('NIM', p.nim.isEmpty ? '-' : p.nim),
-                _baris('Event', _judulEvent(p.eventId)),
-                _baris('Kode', p.kode),
-                _baris('Tiket', '${p.jumlah} tiket · ${formatRupiah(p.totalHarga)}'),
-                _baris('Bayar', _labelMetode(p.metode)),
-                if (p.namaTim != null) _baris('Tim', p.namaTim!),
-                if (p.email.isNotEmpty) _baris('Email', p.email),
-                if (p.noHp.isNotEmpty) _baris('No. HP', p.noHp),
+                InfoRow(label: 'NIM', value: p.nim.isEmpty ? '-' : p.nim),
+                InfoRow(label: 'Event', value: _judulEvent(p.eventId)),
+                InfoRow(label: 'Kode', value: p.kode),
+                InfoRow(label: 'Tiket', value: '${p.jumlah} tiket · ${formatRupiah(p.totalHarga)}'),
+                InfoRow(label: 'Bayar', value: _labelMetode(p.metode)),
+                if (p.namaTim != null) InfoRow(label: 'Tim', value: p.namaTim!),
+                if (p.email.isNotEmpty) InfoRow(label: 'Email', value: p.email),
+                if (p.noHp.isNotEmpty) InfoRow(label: 'No. HP', value: p.noHp),
                 const SizedBox(height: 14),
                 if (p.status == StatusPeserta.menunggu)
-                  _tombol('Tandai lunas (tunai)', Icons.payments_outlined, () {
+                  ActionButton(label: 'Tandai lunas (tunai)', icon: Icons.payments_outlined, onTap: () {
                     Navigator.pop(ctx);
                     _ubah(p, 'lunas', '${p.nama} ditandai lunas');
                   }),
                 if (p.status == StatusPeserta.lunas)
-                  _tombol('Check-in manual', Icons.login_rounded, () {
+                  ActionButton(label: 'Check-in manual', icon: Icons.login_rounded, onTap: () {
                     Navigator.pop(ctx);
                     _ubah(p, 'hadir', '${p.nama} tercatat hadir');
                   }),
@@ -550,10 +450,10 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                         _konfirmasiBatal(p);
                       },
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFD32F2F),
-                        side: const BorderSide(color: Color(0xFFD32F2F)),
+                        foregroundColor: AppColors.danger,
+                        side: const BorderSide(color: AppColors.danger),
                         minimumSize: const Size.fromHeight(46),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       child: const Text('Batalkan tiket', style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
@@ -562,7 +462,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                     padding: EdgeInsets.only(top: 8),
                     child: Text(
                       'Gunakan aksi manual hanya jika QR peserta tidak bisa di-scan.',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                      style: AppText.tiny,
                     ),
                   ),
                 ],
@@ -571,45 +471,6 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
           ),
         );
       },
-    );
-  }
-
-  Widget _baris(String label, String nilai) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 64,
-            child: Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-          ),
-          Expanded(
-            child: Text(
-              nilai,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _tombol(String label, IconData icon, VoidCallback onTap) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton.icon(
-        onPressed: onTap,
-        icon: Icon(icon, size: 18),
-        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryBlue,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          minimumSize: const Size.fromHeight(46),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-      ),
     );
   }
 }

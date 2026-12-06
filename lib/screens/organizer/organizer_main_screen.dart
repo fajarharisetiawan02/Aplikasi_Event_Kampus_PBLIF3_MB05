@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../utils/app_colors.dart';
+import '../../widgets/floating_bottom_nav.dart';
 import '../auth/login_screen.dart';
 import 'organizer_dashboard_screen.dart';
 import 'organizer_event_screen.dart';
 import 'organizer_panitia_screen.dart';
 import 'organizer_participant_screen.dart';
+import '../../utils/app_text.dart';
 
 class OrganizerMainScreen extends StatefulWidget {
   const OrganizerMainScreen({super.key});
@@ -90,11 +92,11 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+                Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textHint)),
                 const SizedBox(height: 2),
                 Text(
                   nilai,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                  style: AppText.subtitle,
                 ),
               ],
             ),
@@ -114,7 +116,7 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       children: [
-        const Text('Profil', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+        const Text('Profil', style: AppText.pageTitle),
         const SizedBox(height: 16),
         Container(
           width: double.infinity,
@@ -155,7 +157,7 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
                 nama,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
               ),
               if (keterangan.isNotEmpty) ...[
                 const SizedBox(height: 4),
@@ -185,7 +187,7 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
             ],
@@ -204,11 +206,11 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
           icon: const Icon(Icons.logout_rounded, size: 18),
           label: const Text('Keluar'),
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF991B1B),
+            foregroundColor: AppColors.dangerDark,
             backgroundColor: Colors.white,
             side: const BorderSide(color: Color(0xFFF3C5C5)),
             minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
         ),
       ],
@@ -219,100 +221,19 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
   // BOTTOM NAVIGATION
   // =========================
 
+  static const _menu = <NavItemData>[
+    NavItemData(Icons.dashboard_outlined, Icons.dashboard_rounded, 'Dashboard'),
+    NavItemData(Icons.event_note_outlined, Icons.event_note_rounded, 'Event'),
+    NavItemData(Icons.badge_outlined, Icons.badge_rounded, 'Panitia'),
+    NavItemData(Icons.groups_outlined, Icons.groups_rounded, 'Peserta'),
+    NavItemData(Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
+  ];
+
   Widget _bottomNav() {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          top: BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: 8,
-          ),
-          child: Row(
-            children: [
-              _navItem(
-                Icons.dashboard_outlined,
-                Icons.dashboard_rounded,
-                'Dashboard',
-                0,
-              ),
-              _navItem(
-                Icons.event_note_outlined,
-                Icons.event_note_rounded,
-                'Event',
-                1,
-              ),
-              _navItem(
-                Icons.badge_outlined,
-                Icons.badge_rounded,
-                'Panitia',
-                2,
-              ),
-              _navItem(
-                Icons.groups_outlined,
-                Icons.groups_rounded,
-                'Peserta',
-                3,
-              ),
-              _navItem(
-                Icons.person_outline_rounded,
-                Icons.person_rounded,
-                'Profil',
-                4,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _navItem(
-    IconData icon,
-    IconData activeIcon,
-    String label,
-    int index,
-  ) {
-    final bool isSelected = _selectedIndex == index;
-    final Color color = isSelected
-        ? AppColors.primaryBlue
-        : const Color(0xFF94A3B8);
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              size: 23,
-              color: color,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: isSelected
-                    ? FontWeight.w600
-                    : FontWeight.normal,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return FloatingBottomNav(
+      items: _menu,
+      currentIndex: _selectedIndex,
+      onTap: (i) => setState(() => _selectedIndex = i),
     );
   }
 }

@@ -7,6 +7,7 @@ import '../../services/auth_service.dart';
 import '../../utils/app_colors.dart';
 import 'auth_widgets.dart';
 import 'login_screen.dart';
+import '../../utils/app_text.dart';
 
 // Layar memasukkan kode OTP 6 angka yang dikirim ke email saat daftar.
 class OtpScreen extends StatefulWidget {
@@ -65,7 +66,7 @@ class _OtpScreenState extends State<OtpScreen> {
 
   void _pesan(String teks, {bool galat = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(teks), backgroundColor: galat ? Colors.red : Colors.green),
+      SnackBar(content: Text(teks), backgroundColor: galat ? AppColors.danger : AppColors.success),
     );
   }
 
@@ -115,16 +116,16 @@ class _OtpScreenState extends State<OtpScreen> {
       height: 54,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F8FF),
+        color: AppColors.background,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: aktif ? AppColors.primaryBlue : const Color(0xFFC9D3E6),
+          color: aktif ? AppColors.primaryBlue : AppColors.border,
           width: aktif ? 1.6 : 1,
         ),
       ),
       child: Text(
         i < teks.length ? teks[i] : '',
-        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textDark),
+        style: AppText.heading,
       ),
     );
   }
@@ -138,7 +139,7 @@ class _OtpScreenState extends State<OtpScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFDDEAFF), Color(0xFFF5F8FF), Colors.white],
+            colors: [AppColors.infoSoft, AppColors.background, Colors.white],
             stops: [0.0, 0.45, 1.0],
           ),
         ),
@@ -170,7 +171,7 @@ class _OtpScreenState extends State<OtpScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFDCEBFF)),
+                    border: Border.all(color: AppColors.infoSoft),
                     boxShadow: [
                       BoxShadow(
                         color: AppColors.primaryBlue.withValues(alpha: 0.08),
@@ -210,7 +211,10 @@ class _OtpScreenState extends State<OtpScreen> {
                                     showCursor: false,
                                     enableInteractiveSelection: false,
                                     decoration: const InputDecoration(
+                                      filled: false,
                                       border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
                                       counterText: '',
                                     ),
                                     onChanged: (_) {

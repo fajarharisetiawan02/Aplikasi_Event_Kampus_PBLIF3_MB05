@@ -4,7 +4,10 @@ import '../../services/auth_service.dart' show AuthException;
 import '../../services/event_service.dart';
 import '../../utils/event_categories.dart';
 import '../../widgets/event_image.dart';
+import '../../widgets/state_views.dart';
 import 'event_detail_screen.dart';
+import '../../utils/app_colors.dart';
+import '../../utils/app_text.dart';
 
 class ExploreScreen extends StatefulWidget {
   // true saat dibuka dari kolom cari di Beranda: keyboard langsung aktif.
@@ -96,7 +99,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
+      backgroundColor: AppColors.surfaceMuted,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _loadEvents,
@@ -112,19 +115,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   children: [
                     Text(
                       'Jelajah',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF172033),
-                      ),
+                      style: AppText.pageTitle,
                     ),
                     SizedBox(height: 4),
                     Text(
                       'Temukan event menarik untuk kamu',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF64748B),
-                      ),
+                      style: AppText.small,
                     ),
                   ],
                 ),
@@ -139,7 +135,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   height: 48,
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.04),
@@ -155,7 +151,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         Icons.search_rounded,
                         color: _searchFocus.hasFocus
                             ? const Color(0xFF2563EB)
-                            : const Color(0xFF94A3B8),
+                            : AppColors.textHint,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -166,7 +162,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           onChanged: (value) => setState(() => _query = value),
                           style: const TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF172033),
+                            color: AppColors.textDark,
                           ),
                           decoration: const InputDecoration(
                             isCollapsed: true,
@@ -182,7 +178,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             hintText: 'Cari event, kategori, atau lokasi',
                             hintStyle: TextStyle(
                               fontSize: 13,
-                              color: Color(0xFF94A3B8),
+                              color: AppColors.textHint,
                             ),
                           ),
                         ),
@@ -198,7 +194,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             child: Icon(
                               Icons.close_rounded,
                               size: 20,
-                              color: Color(0xFF94A3B8),
+                              color: AppColors.textHint,
                             ),
                           ),
                         ),
@@ -217,18 +213,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   children: [
                     const Text(
                       'Kategori',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF172033),
-                      ),
+                      style: AppText.title,
                     ),
                     Text(
                       '${filteredEvents.length} event',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF64748B),
-                      ),
+                      style: AppText.caption,
                     ),
                   ],
                 ),
@@ -266,11 +255,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           color: isSelected
                               ? const Color(0xFF2563EB)
                               : Colors.white,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: isSelected
                                 ? const Color(0xFF2563EB)
-                                : const Color(0xFFE2E8F0),
+                                : AppColors.divider,
                           ),
                         ),
                         child: Text(
@@ -280,7 +269,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             fontWeight: FontWeight.w600,
                             color: isSelected
                                 ? Colors.white
-                                : const Color(0xFF475569),
+                                : AppColors.textBody,
                           ),
                         ),
                       ),
@@ -301,11 +290,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       selectedCategory == 'Semua'
                           ? 'Semua Event'
                           : 'Event $selectedCategory',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF172033),
-                      ),
+                      style: AppText.title,
                     ),
                   ],
                 ),
@@ -324,23 +309,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 70),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.cloud_off_rounded, size: 48, color: Color(0xFF94A3B8)),
-                      const SizedBox(height: 12),
-                      Text(_error!, style: const TextStyle(color: Color(0xFF64748B))),
-                      const SizedBox(height: 12),
-                      ElevatedButton(
-                        onPressed: () {
-                          setState(() {
-                            _loading = true;
-                            _error = null;
-                          });
-                          _loadEvents();
-                        },
-                        child: const Text('Coba lagi'),
-                      ),
-                    ],
+                  child: ErrorState(
+                    message: _error!,
+                    onRetry: () {
+                      setState(() {
+                        _loading = true;
+                        _error = null;
+                      });
+                      _loadEvents();
+                    },
                   ),
                 ),
               )
@@ -367,7 +344,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           const Text(
                             'Event tidak ditemukan',
                             style: TextStyle(
-                              fontSize: 17,
+                              fontSize: 16,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -377,7 +354,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 ? 'Coba pilih kategori lainnya.'
                                 : 'Coba kata kunci lain.',
                             style: const TextStyle(
-                              color: Color(0xFF64748B),
+                              color: AppColors.textMuted,
                             ),
                           ),
                         ],
@@ -428,7 +405,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       height: 125,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -442,8 +419,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
           // IMAGE
           ClipRRect(
             borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(18),
-              bottomLeft: Radius.circular(18),
+              topLeft: Radius.circular(16),
+              bottomLeft: Radius.circular(16),
             ),
             child: EventImage(
               url: event.bannerUrl,
@@ -474,7 +451,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           ? '${event.kategori} · Selesai'
                           : '${event.kategori} · ${event.isTiket ? 'Tiket' : (event.isTim ? 'Tim' : 'Daftar')}',
                       style: const TextStyle(
-                        fontSize: 9,
+                        fontSize: 10,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF2563EB),
                       ),
@@ -488,11 +465,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     event.judul,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF172033),
-                    ),
+                    style: AppText.cardTitle,
                   ),
 
                   const SizedBox(height: 6),
@@ -503,7 +476,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       const Icon(
                         Icons.calendar_today_outlined,
                         size: 13,
-                        color: Color(0xFF64748B),
+                        color: AppColors.textMuted,
                       ),
                       const SizedBox(width: 5),
                       Expanded(
@@ -512,7 +485,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 10,
-                            color: Color(0xFF64748B),
+                            color: AppColors.textMuted,
                           ),
                         ),
                       ),
@@ -527,7 +500,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       const Icon(
                         Icons.location_on_outlined,
                         size: 13,
-                        color: Color(0xFF64748B),
+                        color: AppColors.textMuted,
                       ),
                       const SizedBox(width: 5),
                       Expanded(
@@ -536,7 +509,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 10,
-                            color: Color(0xFF64748B),
+                            color: AppColors.textMuted,
                           ),
                         ),
                       ),
@@ -546,7 +519,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                           color: event.isGratis
-                              ? const Color(0xFF16A34A)
+                              ? AppColors.success
                               : const Color(0xFF2563EB),
                         ),
                       ),
@@ -561,7 +534,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             padding: EdgeInsets.only(right: 10),
             child: Icon(
               Icons.chevron_right_rounded,
-              color: Color(0xFF94A3B8),
+              color: AppColors.textHint,
             ),
           ),
         ],

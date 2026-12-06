@@ -88,7 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -100,7 +100,7 @@ class _LoginScreenState extends State<LoginScreen> {
     // Ukuran logo mengikuti tinggi keyboard secara langsung: makin tinggi keyboard naik,
     // makin kecil logonya, dan kembali membesar serempak saat keyboard turun.
     final kemajuan = (MediaQuery.of(context).viewInsets.bottom / 260).clamp(0.0, 1.0).toDouble();
-    const isiKolom = Color(0xFFF5F8FF);
+    const isiKolom = AppColors.background;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -109,7 +109,7 @@ class _LoginScreenState extends State<LoginScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFDDEAFF), Color(0xFFF5F8FF), Colors.white],
+            colors: [AppColors.infoSoft, AppColors.background, Colors.white],
             stops: [0.0, 0.45, 1.0],
           ),
         ),
@@ -159,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             child: const Text(
                                               'Temukan & Kelola Event Kampusmu',
                                               style: TextStyle(
-                                                fontSize: 12.5,
+                                                fontSize: 13,
                                                 fontWeight: FontWeight.w500,
                                                 color: Color(0xFF1E4FA8),
                                               ),
@@ -183,7 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFFDCEBFF)),
+                          border: Border.all(color: AppColors.infoSoft),
                           boxShadow: [
                             BoxShadow(
                               color: AppColors.primaryBlue.withValues(alpha: 0.08),

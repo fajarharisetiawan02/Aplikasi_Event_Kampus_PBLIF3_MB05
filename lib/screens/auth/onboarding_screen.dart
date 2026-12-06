@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'auth_transisi.dart';
 import 'login_screen.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_text.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -34,7 +35,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
-  static const _teksIsi = Color(0xFF5B6478);
+  static const _teksIsi = AppColors.textMuted;
 
   final List<_OnboardingItem> _items = [
     _OnboardingItem(
@@ -124,13 +125,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Text(
                           item.title,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                          style: AppText.heading,
                         ),
                         const SizedBox(height: 12),
                         Text(
                           item.description,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 14.5, color: _teksIsi, height: 1.55),
+                          style: const TextStyle(fontSize: 14, color: _teksIsi, height: 1.55),
                         ),
                       ],
                     ),
@@ -326,7 +327,7 @@ class _IlustrasiOnboardingState extends State<_IlustrasiOnboarding> with SingleT
               ),
               Positioned(left: 10, top: 34, child: _chip(item.pendamping[0], AppColors.primaryBlue, 0)),
               Positioned(right: 6, top: 18, child: _chip(item.pendamping[1], AppColors.accentOrange, 0.33)),
-              Positioned(right: 22, bottom: 20, child: _chip(item.pendamping[2], const Color(0xFF16A34A), 0.66)),
+              Positioned(right: 22, bottom: 20, child: _chip(item.pendamping[2], AppColors.success, 0.66)),
             ],
           ),
         ),

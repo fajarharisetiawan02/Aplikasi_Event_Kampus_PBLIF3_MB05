@@ -4,6 +4,7 @@ import '../../utils/app_colors.dart';
 import 'auth_widgets.dart';
 import 'login_screen.dart';
 import 'otp_screen.dart';
+import '../../utils/app_text.dart';
 
 class RegisterScreen extends StatefulWidget {
   final String? eventTitle;
@@ -48,7 +49,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Kamu harus menyetujui Syarat & Ketentuan terlebih dahulu'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.danger,
         ),
       );
       return;
@@ -68,7 +69,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
       final email = _emailController.text.trim();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Akun dibuat. Kode verifikasi dikirim ke $email.'), backgroundColor: Colors.green),
+        SnackBar(content: Text('Akun dibuat. Kode verifikasi dikirim ke $email.'), backgroundColor: AppColors.success),
       );
 
       Navigator.pushReplacement(
@@ -77,10 +78,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
     } on AuthException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Colors.red));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: AppColors.danger));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Terjadi kesalahan: $e'), backgroundColor: Colors.red));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Terjadi kesalahan: $e'), backgroundColor: AppColors.danger));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -100,7 +101,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget _indikatorPassword() {
     final k = _kekuatan(_passwordController.text);
     if (k == 0) return const SizedBox.shrink();
-    const warna = [Color(0xFFDC2626), Color(0xFFF59E0B), Color(0xFF16A34A)];
+    const warna = [AppColors.danger, Color(0xFFF59E0B), AppColors.success];
     const teks = ['Lemah', 'Sedang', 'Kuat'];
 
     return Padding(
@@ -113,7 +114,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 height: 4,
                 margin: EdgeInsets.only(right: i < 2 ? 6 : 0),
                 decoration: BoxDecoration(
-                  color: i < k ? warna[k - 1] : const Color(0xFFE5E9F2),
+                  color: i < k ? warna[k - 1] : AppColors.divider,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -133,7 +134,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         teks,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark),
+        style: AppText.cardTitle,
       ),
     );
   }
@@ -147,7 +148,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFDDEAFF), Color(0xFFF5F8FF), Colors.white],
+            colors: [AppColors.infoSoft, AppColors.background, Colors.white],
             stops: [0.0, 0.45, 1.0],
           ),
         ),
@@ -179,7 +180,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFDCEBFF)),
+                  border: Border.all(color: AppColors.infoSoft),
                   boxShadow: [
                     BoxShadow(
                       color: AppColors.primaryBlue.withValues(alpha: 0.08),
@@ -363,7 +364,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
-      decoration: authInput(label: label, icon: icon, hint: hintText, isi: const Color(0xFFF5F8FF)),
+      decoration: authInput(label: label, icon: icon, hint: hintText, isi: AppColors.background),
       validator: validator,
     );
   }
@@ -383,7 +384,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       decoration: authInput(
         label: label,
         icon: Icons.lock_outline,
-        isi: const Color(0xFFF5F8FF),
+        isi: AppColors.background,
         suffix: IconButton(
           icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
           onPressed: toggle,

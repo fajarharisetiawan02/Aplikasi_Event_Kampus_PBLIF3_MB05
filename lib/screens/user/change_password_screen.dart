@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/app_input.dart';
+import '../../utils/app_colors.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -46,7 +48,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -54,11 +56,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   }
 
   InputDecoration _dekorasi(String label, bool lihat, VoidCallback onToggle) {
-    return InputDecoration(
-      labelText: label,
-      prefixIcon: const Icon(Icons.lock_outline),
-      border: const OutlineInputBorder(),
-      suffixIcon: IconButton(
+    return appInput(
+      label: label,
+      icon: Icons.lock_outline,
+      suffix: IconButton(
         tooltip: lihat ? 'Sembunyikan password' : 'Tampilkan password',
         icon: Icon(lihat ? Icons.visibility_off_outlined : Icons.visibility_outlined),
         onPressed: onToggle,

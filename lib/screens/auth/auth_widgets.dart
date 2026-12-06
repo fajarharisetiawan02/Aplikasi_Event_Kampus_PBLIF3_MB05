@@ -2,11 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../utils/app_colors.dart';
+import '../../widgets/app_input.dart';
 
 // Komponen bersama halaman Masuk dan Daftar supaya keduanya serasi.
-
-const Color _garisField = Color(0xFFC9D3E6);
-const Color _isiField = Colors.white;
 
 InputDecoration authInput({
   required String label,
@@ -15,28 +13,7 @@ InputDecoration authInput({
   Widget? suffix,
   Color? isi,
 }) {
-  OutlineInputBorder garis(Color warna, [double tebal = 1]) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: warna, width: tebal),
-      );
-
-  return InputDecoration(
-    labelText: label,
-    hintText: hint,
-    prefixIcon: Icon(icon, size: 20),
-    prefixIconColor: WidgetStateColor.resolveWith(
-      (s) => s.contains(WidgetState.focused) ? AppColors.primaryBlue : const Color(0xFF8A94A6),
-    ),
-    suffixIcon: suffix,
-    filled: true,
-    fillColor: isi ?? _isiField,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-    border: garis(_garisField),
-    enabledBorder: garis(_garisField),
-    focusedBorder: garis(AppColors.primaryBlue, 1.6),
-    errorBorder: garis(const Color(0xFFDC2626)),
-    focusedErrorBorder: garis(const Color(0xFFDC2626), 1.6),
-  );
+  return appInput(label: label, hint: hint, icon: icon, suffix: suffix, isi: isi);
 }
 
 // Judul halaman dengan garis aksen kuning kecil di bawahnya.
@@ -67,7 +44,7 @@ class AuthJudul extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           sub,
-          style: const TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF6B7385)),
+          style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.textMuted),
         ),
       ],
     );

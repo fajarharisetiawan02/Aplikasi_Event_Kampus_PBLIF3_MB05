@@ -4,6 +4,9 @@ import '../../services/ticket_service.dart';
 import '../../utils/app_colors.dart';
 import 'ticket_detail_screen.dart';
 import '../../widgets/event_image.dart';
+import '../../widgets/detail_parts.dart';
+import '../../widgets/state_views.dart';
+import '../../utils/app_text.dart';
 
 class TicketScreen extends StatefulWidget {
   const TicketScreen({super.key});
@@ -52,7 +55,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Tiket Saya', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+              const Text('Tiket Saya', style: AppText.pageTitle),
             ],
           ),
         ),
@@ -60,8 +63,8 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
           margin: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.divider),
           ),
           child: TabBar(
             controller: _tabController,
@@ -69,7 +72,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
             indicatorSize: TabBarIndicatorSize.tab,
             indicatorPadding: const EdgeInsets.all(4),
             labelColor: Colors.white,
-            unselectedLabelColor: const Color(0xFF64748B),
+            unselectedLabelColor: AppColors.textMuted,
             labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             dividerColor: Colors.transparent,
             tabs: const [Tab(text: 'Aktif'), Tab(text: 'Riwayat')],
@@ -84,18 +87,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
-                return Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.cloud_off_rounded, size: 56, color: Colors.grey.shade300),
-                      const SizedBox(height: 12),
-                      const Text('Tiket belum bisa dimuat', style: TextStyle(color: Colors.grey)),
-                      const SizedBox(height: 12),
-                      ElevatedButton(onPressed: _muatUlang, child: const Text('Coba lagi')),
-                    ],
-                  ),
-                );
+                return ErrorState(message: 'Tiket belum bisa dimuat', onRetry: _muatUlang);
               }
 
               final allTickets = snapshot.data ?? [];
@@ -126,16 +118,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
           children: [
             SizedBox(
               height: 320,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.confirmation_number_outlined, size: 56, color: Colors.grey.shade300),
-                    const SizedBox(height: 12),
-                    Text(emptyText, style: const TextStyle(color: Colors.grey)),
-                  ],
-                ),
-              ),
+              child: EmptyState(icon: Icons.confirmation_number_outlined, title: emptyText),
             ),
           ],
         ),
@@ -161,7 +144,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
         ? AppColors.primaryBlue
         : isWaiting
             ? AppColors.accentOrange
-            : Colors.grey.shade600;
+            : AppColors.textMuted;
 
     return GestureDetector(
       onTap: () async {
@@ -187,18 +170,18 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(ticket.eventTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                        style: AppText.cardTitle),
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Icon(Icons.calendar_today_outlined, size: 12, color: Color(0xFF64748B)),
+                        const Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textMuted),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             ticket.eventTime == '-' ? ticket.eventDate : '${ticket.eventDate} · ${_jam(ticket.eventTime)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                            style: AppText.tiny,
                           ),
                         ),
                       ],
@@ -206,11 +189,11 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, size: 12, color: Color(0xFF64748B)),
+                        const Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(ticket.eventLocation, maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                              style: AppText.tiny),
                         ),
                       ],
                     ),
@@ -222,22 +205,16 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                       ),
                       const SizedBox(height: 6),
                     ],
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: badgeColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        ticket.statusLabel,
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: badgeColor),
-                      ),
+                    StatusBadge(
+                      label: ticket.statusLabel,
+                      textColor: badgeColor,
+                      bgColor: badgeColor.withValues(alpha: 0.12),
                     ),
                   ],
                 ),
               ),
             ),
-            const Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8))),
+            const Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.chevron_right_rounded, color: AppColors.textHint)),
           ],
         ),
       ),
