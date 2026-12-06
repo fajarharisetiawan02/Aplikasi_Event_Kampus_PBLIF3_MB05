@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import '../../utils/admin_store.dart';
 import '../../utils/app_colors.dart';
 import 'admin_widgets.dart';
+import '../../utils/app_text.dart';
 
 class AdminPenggunaScreen extends StatefulWidget {
   const AdminPenggunaScreen({super.key});
@@ -19,59 +23,101 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
   int? _urut; // nomor kolom yang dipakai untuk mengurutkan
   bool _naik = true;
 
-  final List<Map<String, dynamic>> _users = [
-    {
-      'nama': 'Muhammad Rafie',
-      'email': 'rafie@student.polibatam.ac.id',
-      'nim': '3312511136',
-      'role': 'Mahasiswa',
-      'aktif': true,
-      'warna': 0xFF2563EB,
-    },
-    {
-      'nama': 'Andi Pratama',
-      'email': 'andi@student.polibatam.ac.id',
-      'nim': '3312511101',
-      'role': 'Mahasiswa',
-      'aktif': true,
-      'warna': 0xFF0D9488,
-    },
-    {
-      'nama': 'Siti Aulia',
-      'email': 'siti@student.polibatam.ac.id',
-      'nim': '3312511102',
-      'role': 'Mahasiswa',
-      'aktif': true,
-      'warna': 0xFF9333EA,
-    },
-    {
-      'nama': 'Admin EventIn',
-      'email': 'admin@eventin.test',
-      'nim': '-',
-      'role': 'Admin',
-      'aktif': true,
-      'warna': 0xFFEA580C,
-    },
-    {
-      'nama': 'Rizky Ramadhan',
-      'email': 'rizky@student.polibatam.ac.id',
-      'nim': '3312511103',
-      'role': 'Mahasiswa',
-      'aktif': false,
-      'warna': 0xFF64748B,
-    },
-    {
-      'nama': 'Nadia Putri',
-      'email': 'nadia@student.polibatam.ac.id',
-      'nim': '3312511104',
-      'role': 'Penyelenggara',
-      'aktif': true,
-      'warna': 0xFFDB2777,
-    },
-  ];
+  bool _memuat = true;
+  String? _galat;
+  Timer? _segarOtomatis;
+  final Set<int> _sedangDiubah = {};
+
+  static const _warnaAvatar = [0xFF2563EB, 0xFF0D9488, 0xFF9333EA, 0xFFEA580C, 0xFFDB2777, 0xFF64748B];
+
+  // Data dari API (lewat daftarPengguna), diubah ke bentuk yang dipakai tabel.
+  List<Map<String, dynamic>> get _users => [
+        for (final u in daftarPengguna.value)
+          {
+            'id': u.id,
+            'nama': u.nama,
+            'email': u.email,
+            'nim': u.nim.isEmpty ? '-' : u.nim,
+            // Nomor telepon admin tidak ditampilkan: tidak dipakai untuk dihubungi.
+            'hp': (u.peran == 'Admin' || u.noHp.isEmpty) ? '-' : u.noHp,
+            'role': u.peran,
+            'aktif': u.aktif,
+            'warna': _warnaAvatar[u.id % _warnaAvatar.length],
+          },
+      ];
+
+  @override
+  void initState() {
+    super.initState();
+    _memuat = daftarPengguna.value.isEmpty; // kalau sudah ada data dari Beranda, langsung tampil
+    daftarPengguna.addListener(_dataBerubah);
+    _muat();
+    _segarOtomatis = Timer.periodic(const Duration(seconds: 20), (_) => _muat(diam: true));
+  }
+
+  void _dataBerubah() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _muat({bool diam = false}) async {
+    try {
+      await muatPengguna();
+      if (!mounted) return;
+      setState(() {
+        _galat = null;
+        _memuat = false;
+      });
+    } catch (e) {
+      if (diam || !mounted) return; // saat menyegarkan diam-diam, data lama dibiarkan
+      setState(() {
+        _galat = '$e';
+        _memuat = false;
+      });
+    }
+  }
+
+  // Menonaktifkan perlu konfirmasi karena akunnya langsung keluar dari semua perangkat.
+  Future<void> _ubahAktif(Map<String, dynamic> user) async {
+    final id = user['id'] as int;
+    final nama = user['nama'] as String;
+    final aktifSekarang = user['aktif'] == true;
+
+    if (aktifSekarang) {
+      final yakin = await tampilDialogAdmin<bool>(
+        context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Nonaktifkan akun?'),
+          content: SizedBox(
+            width: 420,
+            child: Text('$nama langsung keluar dari semua perangkat dan tidak bisa masuk sampai akunnya diaktifkan lagi.'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Nonaktifkan', style: TextStyle(color: AppColors.dangerDark)),
+            ),
+          ],
+        ),
+      );
+      if (yakin != true) return;
+    }
+
+    setState(() => _sedangDiubah.add(id));
+    try {
+      await ubahAktifPengguna(id, !aktifSekarang);
+      if (mounted) adminPesan(context, aktifSekarang ? 'Akun $nama dinonaktifkan' : 'Akun $nama diaktifkan');
+    } catch (e) {
+      if (mounted) adminPesan(context, '$e', galat: true);
+    } finally {
+      if (mounted) setState(() => _sedangDiubah.remove(id));
+    }
+  }
 
   @override
   void dispose() {
+    daftarPengguna.removeListener(_dataBerubah);
+    _segarOtomatis?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -86,7 +132,8 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
       final cocokCari =
           user['nama'].toString().toLowerCase().contains(keyword) ||
           user['email'].toString().toLowerCase().contains(keyword) ||
-          user['nim'].toString().toLowerCase().contains(keyword);
+          user['nim'].toString().toLowerCase().contains(keyword) ||
+          user['hp'].toString().contains(keyword);
 
       return cocokRole && cocokCari;
     }).toList();
@@ -117,7 +164,7 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
         case 1:
           return a['nama'].toString().toLowerCase().compareTo(b['nama'].toString().toLowerCase());
         case 2:
-          return a['nim'].toString().compareTo(b['nim'].toString());
+          return a['hp'].toString().compareTo(b['hp'].toString());
         case 3:
           return a['role'].toString().compareTo(b['role'].toString());
         case 4:
@@ -132,7 +179,7 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
   }
 
 
-  static const _daftarRole = ['Semua', 'Mahasiswa', 'Penyelenggara', 'Admin'];
+  static const _daftarRole = ['Semua', 'Mahasiswa', 'Penyelenggara', 'Panitia', 'Admin'];
 
   int _hitungRole(String role) =>
       role == 'Semua' ? _users.length : _users.where((u) => u['role'] == role).length;
@@ -140,9 +187,11 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
   Widget _badgeRole(String role) {
     switch (role) {
       case 'Admin':
-        return const AdminBadge(teks: 'Admin', latar: Color(0xFFE6EBF3), warna: adminNavy);
+        return const AdminBadge(teks: 'Admin', latar: AppColors.divider, warna: adminNavy);
       case 'Penyelenggara':
         return const AdminBadge.biru('Penyelenggara');
+      case 'Panitia':
+        return const AdminBadge.kuning('Panitia');
       default:
         return const AdminBadge.abu('Mahasiswa');
     }
@@ -155,9 +204,8 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
     final inisial = nama.trim().split(' ').take(2).map((x) => x[0].toUpperCase()).join();
 
     return AdminBaris(
-      onTap: () => _showUserDetail(user),
       sel: [
-        Text('$no', style: const TextStyle(fontSize: 12.5, color: Color(0xFF667085))),
+        Text('$no', style: AppText.small),
         Row(
           children: [
             CircleAvatar(
@@ -174,49 +222,43 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
                     nama,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                    style: AppText.itemTitle,
                   ),
                   Text(
-                    user['email'] as String,
+                    user['nim'] == '-' ? user['email'] as String : '${user['email']} · NIM ${user['nim']}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, color: adminAbu),
+                    style: AppText.caption,
                   ),
                 ],
               ),
             ),
           ],
         ),
-        Text(user['nim'] as String, style: const TextStyle(fontSize: 13, color: AppColors.textDark)),
+        Text(user['hp'] as String, style: const TextStyle(fontSize: 13, color: AppColors.textDark)),
         _badgeRole(user['role'] as String),
         aktif ? const AdminBadge.hijau('Aktif') : const AdminBadge.abu('Nonaktif'),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          alignment: WrapAlignment.center,
-          children: [
-            AdminTombolAksi(label: 'Detail', jenis: AdminAksi.detail, onTap: () => _showUserDetail(user)),
-            if (user['role'] != 'Admin')
-              AdminTombolAksi(
-                label: aktif ? 'Nonaktifkan' : 'Aktifkan',
-                jenis: aktif ? AdminAksi.tolak : AdminAksi.setujui,
-                ikon: Icons.power_settings_new_rounded,
-                lebar: 100,
-                onTap: () {
-                  setState(() => user['aktif'] = !aktif);
-                  adminPesan(context, aktif ? 'Akun $nama dinonaktifkan' : 'Akun $nama diaktifkan');
-                },
-              )
-            else
-              const SizedBox(width: 100),
-          ],
-        ),
+        // Data lengkap sudah ada di tabel, jadi aksinya hanya mengaktifkan atau menonaktifkan akun.
+        // Akun admin tidak bisa dinonaktifkan dari sini.
+        if (user['role'] == 'Admin')
+          const Text('-', style: AppText.small)
+        else
+          AdminTombolAksi(
+            label: aktif ? 'Nonaktifkan' : 'Aktifkan',
+            jenis: aktif ? AdminAksi.redam : AdminAksi.setujui,
+            ikon: Icons.power_settings_new_rounded,
+            lebar: 116,
+            // Tombol mati selama permintaan ke server berjalan, supaya tidak terkirim dua kali.
+            onTap: _sedangDiubah.contains(user['id']) ? () {} : () => _ubahAktif(user),
+          ),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_memuat) return const Center(child: CircularProgressIndicator());
+
     final semua = _urutkan(_filteredUsers);
     final jumlahHal = adminJumlahHalaman(semua.length, _perHal);
     final hal = _hal >= jumlahHal ? jumlahHal - 1 : _hal;
@@ -224,6 +266,16 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
 
     return AdminHalaman(
       children: [
+        if (_galat != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                Expanded(child: Text(_galat!, style: const TextStyle(color: AppColors.danger, fontSize: 13))),
+                TextButton(onPressed: _muat, child: const Text('Coba lagi')),
+              ],
+            ),
+          ),
         AdminDuaKolom(
           rail: (horizontal) => AdminDaftarStatus(
             horizontal: horizontal,
@@ -237,7 +289,7 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
           isi: AdminTabelBaru(
             atas: AdminBarisCari(
               controller: _searchController,
-              hint: 'Cari nama, email, atau NIM',
+              hint: 'Cari nama, email, atau no. HP',
               onChanged: () => setState(() {}),
               onCari: () => setState(() {
                 _cariAktif = _searchController.text.trim().toLowerCase();
@@ -265,9 +317,9 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
             kolom: const [
               AdminKol('No', 1, tengah: true),
               AdminKol('Pengguna', 6, urut: true),
-              AdminKol('NIM', 3, urut: true),
+              AdminKol('No. telepon', 3, urut: true),
               AdminKol('Role', 3, tengah: true, urut: true),
-              AdminKol('Status', 2, tengah: true, urut: true),
+              AdminKol('Status', 3, tengah: true, urut: true),
               AdminKol('Aksi', 5, tengah: true),
             ],
             baris: [for (var i = 0; i < users.length; i++) _baris(users[i], hal * _perHal + i + 1)],
@@ -282,91 +334,6 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  void _showUserDetail(Map<String, dynamic> user) {
-    final aktif = user['aktif'] == true;
-    final nama = user['nama'] as String;
-    final warna = Color(user['warna'] as int);
-    final inisial = nama.trim().split(' ').take(2).map((x) => x[0].toUpperCase()).join();
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 26,
-                      backgroundColor: warna.withValues(alpha: 0.14),
-                      child: Text(inisial, style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: warna)),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            nama,
-                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textDark),
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
-                            children: [
-                              _badgeRole(user['role'] as String),
-                              aktif ? const AdminBadge.hijau('Aktif') : const AdminBadge.abu('Nonaktif'),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                const Divider(height: 1, color: adminGaris),
-                const SizedBox(height: 16),
-                _detailRow('Email', user['email'] as String),
-                _detailRow('NIM', user['nim'] as String),
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: AdminTombol(label: 'Tutup', onTap: () => Navigator.pop(dialogContext)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _detailRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 11.5, color: adminAbu)),
-          const SizedBox(height: 3),
-          SelectableText(
-            value,
-            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
-          ),
-        ],
-      ),
     );
   }
 }

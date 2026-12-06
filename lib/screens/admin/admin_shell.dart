@@ -14,11 +14,11 @@ import 'admin_widgets.dart';
 // Kerangka admin: sidebar navy setinggi layar di kiri, lalu topbar putih
 // (judul halaman, lonceng, akun, keluar) dan isi di sebelah kanannya.
 // Di layar sempit sidebar menjadi drawer.
-const Color _sidebarNavy = Color(0xFF0B2C52);
-const Color _sidebarGrup = Color(0xFF8FA7CB);
+const Color _sidebarNavy = Color(0xFF0C4DA5); // biru utama mobile (1565E0) dengan terang-gelap diturunkan
+const Color _sidebarGrup = Colors.white70;
 const Color _lencanaOranye = Color(0xFFE65100); // lebih tua dari oranye biasa agar angka putih terbaca
-const Color _sidebarTeks = Color(0xFFE8EEF8);
-const Color _sidebarIkon = Color(0xFFB4C6E2);
+const Color _sidebarTeks = Colors.white;
+const Color _sidebarIkon = Colors.white;
 const Color _latar = Color(0xFFF1F4F9);
 const double _tinggiTopbar = 72;
 
@@ -48,6 +48,7 @@ class _AdminShellState extends State<AdminShell> {
     }).catchError((Object e) {
       if (mounted) adminPesan(context, 'Pengajuan gagal dimuat. Coba muat ulang halaman.', galat: true);
     });
+    muatPengguna().catchError((Object _) {}); // angka di Beranda; kalau gagal, halaman Pengguna menampilkan galatnya
     _segarOtomatis = Timer.periodic(_jedaSegar, (_) => _segarkan());
   }
 
@@ -59,6 +60,7 @@ class _AdminShellState extends State<AdminShell> {
 
   // Diam-diam: kalau gagal, data lama tetap tampil tanpa pesan galat.
   Future<void> _segarkan() async {
+    muatPengguna().catchError((Object _) {});
     try {
       await muatPengajuan();
     } catch (_) {
@@ -123,61 +125,80 @@ class _AdminShellState extends State<AdminShell> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Divider(height: 1, thickness: 1, color: Colors.white.withValues(alpha: 0.12)),
+          child: Divider(height: 1, thickness: 1, color: Colors.white.withValues(alpha: 0.25)),
         ),
       ],
     );
   }
 
+  // Tinggi tetap supaya posisi kapsul penanda bisa dihitung dan digeser dengan mulus.
+  static const double _tinggiGrup = 38;
+  static const double _tinggiItem = 48;
+
+  // Jarak dari atas daftar menu sampai menu ke-i (Beranda di bawah grup "Utama",
+  // sisanya di bawah grup "Kelola").
+  double _atasItem(int i) => i == 0 ? _tinggiGrup : (_tinggiGrup * 2 + _tinggiItem) + (i - 1) * _tinggiItem;
+
   Widget _grup(String teks) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 16, 10, 6),
-      child: Text(teks, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _sidebarGrup)),
+    return SizedBox(
+      height: _tinggiGrup,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+        child: Align(
+          alignment: Alignment.bottomLeft,
+          child: Text(teks, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _sidebarGrup)),
+        ),
+      ),
     );
   }
 
   Widget _item(int i, bool drawer) {
     final aktif = _index == i;
+    final warnaTeks = aktif ? AppColors.primaryBlue : _sidebarTeks;
+    final warnaIkon = aktif ? AppColors.primaryBlue : _sidebarIkon;
+    final durasi = MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 250);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Container(
-        decoration: BoxDecoration(
-          color: aktif ? AppColors.primaryBlue : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: aktif
-              ? [BoxShadow(color: AppColors.primaryBlue.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))]
-              : null,
-        ),
+    // Latar putih menu aktif digambar di belakang daftar dan bergeser (lihat _sidebar),
+    // jadi di sini hanya ada isi menu.
+    return SizedBox(
+      height: _tinggiItem,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
-            hoverColor: Colors.white.withValues(alpha: 0.06),
+            hoverColor: Colors.white.withValues(alpha: 0.12),
             onTap: () {
               _pilih(i);
               if (drawer) Navigator.pop(context);
             },
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 children: [
-                  Icon(_menu[i].$1, size: 21, color: aktif ? Colors.white : _sidebarIkon),
+                  TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: warnaIkon),
+                    duration: durasi,
+                    builder: (_, warna, _) => Icon(_menu[i].$1, size: 21, color: warna),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      _menu[i].$2,
-                      style: TextStyle(
+                    child: AnimatedDefaultTextStyle(
+                      duration: durasi,
+                      style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(
                         fontSize: 13.5,
                         fontWeight: aktif ? FontWeight.bold : FontWeight.w500,
-                        color: aktif ? Colors.white : _sidebarTeks,
+                        color: warnaTeks,
+                        decoration: TextDecoration.none,
                       ),
+                      child: Text(_menu[i].$2),
                     ),
                   ),
                   if (i == 1)
                     ValueListenableBuilder<List<Pengajuan>>(
                       valueListenable: daftarPengajuan,
-                      builder: (_, data, _) => _lencana(_menunggu(data), 11),
+                      builder: (_, data, _) => _LencanaDenyut(jumlah: _menunggu(data), ukuran: 11),
                     ),
                 ],
               ),
@@ -185,16 +206,6 @@ class _AdminShellState extends State<AdminShell> {
           ),
         ),
       ),
-    );
-  }
-
-  // Lencana oranye berisi angka; kosong kalau angkanya 0.
-  Widget _lencana(int n, double ukuran) {
-    if (n == 0) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-      decoration: BoxDecoration(color: _lencanaOranye, borderRadius: BorderRadius.circular(99)),
-      child: Text('$n', style: TextStyle(fontSize: ukuran, fontWeight: FontWeight.bold, color: Colors.white)),
     );
   }
 
@@ -207,14 +218,35 @@ class _AdminShellState extends State<AdminShell> {
         children: [
           _logo(),
           Expanded(
-            child: ListView(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-              children: [
-                _grup('Utama'),
-                _item(0, drawer),
-                _grup('Kelola'),
-                for (var i = 1; i < _menu.length; i++) _item(i, drawer),
-              ],
+              child: Stack(
+                children: [
+                  // Kapsul putih penanda menu aktif: bergeser halus ke menu yang dipilih.
+                  AnimatedPositioned(
+                    duration: MediaQuery.of(context).disableAnimations
+                        ? Duration.zero
+                        : const Duration(milliseconds: 280),
+                    curve: Curves.easeInOutCubic,
+                    left: 0,
+                    right: 0,
+                    top: _atasItem(_index) + 2,
+                    height: _tinggiItem - 4,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _grup('Utama'),
+                      _item(0, drawer),
+                      _grup('Kelola'),
+                      for (var i = 1; i < _menu.length; i++) _item(i, drawer),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           // Di drawer (layar sempit) topbar tidak memuat akun, jadi akun dan keluar ada di sini.
@@ -491,6 +523,60 @@ class _AdminShellState extends State<AdminShell> {
               Expanded(child: isi),
               const AdminFooter(),
             ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+// Lencana oranye berisi angka yang berdenyut pelan selama ada yang menunggu.
+// Kosong kalau angkanya 0, dan tidak bergerak kalau pengguna mematikan animasi di perangkatnya.
+class _LencanaDenyut extends StatefulWidget {
+  final int jumlah;
+  final double ukuran;
+
+  const _LencanaDenyut({required this.jumlah, required this.ukuran});
+
+  @override
+  State<_LencanaDenyut> createState() => _LencanaDenyutState();
+}
+
+class _LencanaDenyutState extends State<_LencanaDenyut> with SingleTickerProviderStateMixin {
+  late final AnimationController _kontrol =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _kontrol.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.jumlah == 0) return const SizedBox.shrink();
+    final diam = MediaQuery.of(context).disableAnimations;
+
+    return AnimatedBuilder(
+      animation: _kontrol,
+      builder: (_, _) {
+        final t = diam ? 0.0 : Curves.easeInOut.transform(_kontrol.value);
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+          decoration: BoxDecoration(
+            color: _lencanaOranye,
+            borderRadius: BorderRadius.circular(99),
+            boxShadow: [
+              BoxShadow(
+                color: _lencanaOranye.withValues(alpha: 0.55 * (1 - t)),
+                blurRadius: 4 + 8 * t,
+                spreadRadius: 1 + 3 * t,
+              ),
+            ],
+          ),
+          child: Text(
+            '${widget.jumlah}',
+            style: TextStyle(fontSize: widget.ukuran, fontWeight: FontWeight.bold, color: Colors.white),
           ),
         );
       },

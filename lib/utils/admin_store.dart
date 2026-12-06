@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../services/api_client.dart';
 
-// Pengajuan penyelenggara diambil dari backend. Pengguna dan event masih data contoh.
+// Pengajuan penyelenggara dan pengguna diambil dari backend. Event masih data contoh.
 
 enum StatusPengajuan { menunggu, disetujui, ditolak, dicabut }
 
@@ -56,27 +56,36 @@ class Pengajuan {
 }
 
 class PenggunaAdmin {
+  final int id;
   final String nama;
   final String email;
-  final String peran; // Peserta, Penyelenggara, Admin
+  final String nim; // kosong kalau akun tidak punya NIM
+  final String noHp; // kosong kalau belum diisi
+  final String peran; // Mahasiswa, Penyelenggara, Panitia, Admin
   final String bergabung;
   final bool aktif;
 
   const PenggunaAdmin({
+    required this.id,
     required this.nama,
     required this.email,
     required this.peran,
     required this.bergabung,
     required this.aktif,
+    this.nim = '',
+    this.noHp = '',
   });
 
-  PenggunaAdmin copyWith({String? peran, bool? aktif}) {
+  factory PenggunaAdmin.fromJson(Map<String, dynamic> json) {
     return PenggunaAdmin(
-      nama: nama,
-      email: email,
-      peran: peran ?? this.peran,
-      bergabung: bergabung,
-      aktif: aktif ?? this.aktif,
+      id: (json['id'] as num).toInt(),
+      nama: json['nama'] ?? '-',
+      email: json['email'] ?? '-',
+      nim: json['nim'] ?? '',
+      noHp: json['no_hp'] ?? '',
+      peran: json['peran'] ?? 'Mahasiswa',
+      bergabung: _tanggalIndonesia(json['bergabung']),
+      aktif: json['aktif'] == true,
     );
   }
 }
@@ -101,65 +110,7 @@ class EventAdmin {
 
 final ValueNotifier<List<Pengajuan>> daftarPengajuan = ValueNotifier<List<Pengajuan>>([]);
 
-final ValueNotifier<List<PenggunaAdmin>> daftarPengguna =
-    ValueNotifier<List<PenggunaAdmin>>([
-      const PenggunaAdmin(
-        nama: 'Admin EventIn',
-        email: 'admin@eventin.test',
-        peran: 'Admin',
-        bergabung: '1 Okt 2026',
-        aktif: true,
-      ),
-      const PenggunaAdmin(
-        nama: 'Budi Santoso',
-        email: 'budi.s@gmail.com',
-        peran: 'Peserta',
-        bergabung: '3 Okt 2026',
-        aktif: true,
-      ),
-      const PenggunaAdmin(
-        nama: 'Dewi Lestari',
-        email: 'dewi.l@gmail.com',
-        peran: 'Peserta',
-        bergabung: '4 Okt 2026',
-        aktif: true,
-      ),
-      const PenggunaAdmin(
-        nama: 'Rafi Pratama',
-        email: 'rafi.p@gmail.com',
-        peran: 'Peserta',
-        bergabung: '5 Okt 2026',
-        aktif: true,
-      ),
-      const PenggunaAdmin(
-        nama: 'Siti Aminah',
-        email: 'siti.a@gmail.com',
-        peran: 'Penyelenggara',
-        bergabung: '6 Okt 2026',
-        aktif: true,
-      ),
-      const PenggunaAdmin(
-        nama: 'Andi Wijaya',
-        email: 'andi.w@gmail.com',
-        peran: 'Peserta',
-        bergabung: '8 Okt 2026',
-        aktif: true,
-      ),
-      const PenggunaAdmin(
-        nama: 'Rizky Ramadhan',
-        email: 'rizky.r@gmail.com',
-        peran: 'Peserta',
-        bergabung: '10 Okt 2026',
-        aktif: false,
-      ),
-      const PenggunaAdmin(
-        nama: 'Nadia Putri',
-        email: 'nadia.p@gmail.com',
-        peran: 'Peserta',
-        bergabung: '12 Okt 2026',
-        aktif: true,
-      ),
-    ]);
+final ValueNotifier<List<PenggunaAdmin>> daftarPengguna = ValueNotifier<List<PenggunaAdmin>>([]);
 
 const daftarEventAdmin = [
   EventAdmin(
@@ -221,9 +172,16 @@ Future<void> cabutPengajuan(String id, String alasan) async {
   await muatPengajuan();
 }
 
-void ubahAktifPengguna(String email) {
+Future<void> muatPengguna() async {
+  final body = await ApiClient.get('/admin/pengguna');
+  final data = (body['data'] as List? ?? []);
   daftarPengguna.value = [
-    for (final u in daftarPengguna.value)
-      if (u.email == email) u.copyWith(aktif: !u.aktif) else u,
+    for (final e in data) PenggunaAdmin.fromJson(Map<String, dynamic>.from(e as Map)),
   ];
+}
+
+// Mengaktifkan atau menonaktifkan akun di server, lalu memuat ulang daftar.
+Future<void> ubahAktifPengguna(int id, bool aktif) async {
+  await ApiClient.put('/admin/pengguna/$id/aktif', body: {'aktif': aktif});
+  await muatPengguna();
 }
