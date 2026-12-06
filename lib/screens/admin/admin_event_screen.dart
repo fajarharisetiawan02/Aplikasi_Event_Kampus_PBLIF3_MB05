@@ -7,6 +7,7 @@ import '../../services/event_service.dart';
 import '../../utils/app_colors.dart';
 import '../../widgets/event_image.dart';
 import 'admin_widgets.dart';
+import '../../utils/app_text.dart';
 
 class AdminEventScreen extends StatefulWidget {
   const AdminEventScreen({super.key});
@@ -55,6 +56,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
         hasil.add({
           'id': e['id'],
           'judul': e['judul'] ?? '',
+          'deskripsi': e['deskripsi'] ?? '',
           'kategori': e['kategori'] ?? '',
           'tanggal': formatTanggal(DateTime.parse(e['tanggal'] as String)),
           'tglRaw': e['tanggal'],
@@ -227,7 +229,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
                 Expanded(
                   child: Text(
                     _galat!,
-                    style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13),
+                    style: const TextStyle(color: AppColors.danger, fontSize: 13),
                   ),
                 ),
                 TextButton(onPressed: _muat, child: const Text('Coba lagi')),
@@ -289,10 +291,10 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
             kolom: const [
               AdminKol('No', 1, tengah: true),
               AdminKol('Event', 6, urut: true),
-              AdminKol('Tanggal dan harga', 3, urut: true),
+              AdminKol('Tanggal & harga', 4, urut: true),
               AdminKol('Peserta', 3, tengah: true, urut: true),
               AdminKol('Status', 3, tengah: true, urut: true),
-              AdminKol('Aksi', 4, tengah: true),
+              AdminKol('Aksi', 3, tengah: true),
             ],
             baris: [
               for (var i = 0; i < tampil.length; i++) _baris(tampil[i], hal * _perHal + i + 1),
@@ -311,7 +313,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
 
   Widget _thumb(Map<String, dynamic> event) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       child: EventImage(url: event['banner'] as String?, width: 40, height: 40),
     );
   }
@@ -349,7 +351,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
       sorot: menunggu,
       onTap: () => _showDetail(event),
       sel: [
-        Text('$no', style: const TextStyle(fontSize: 12.5, color: Color(0xFF667085))),
+        Text('$no', style: AppText.small),
         Row(
           children: [
             _thumb(event),
@@ -362,19 +364,19 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
                     event['judul'] as String,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                    style: AppText.itemTitle,
                   ),
                   Text(
                     '${event['kategori']} · ${_jenis(event['tipe'] as String?)}, ${event['lokasi']}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, color: adminAbu),
+                    style: AppText.caption,
                   ),
                   Text(
                     'Oleh ${event['penyelenggara']}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, color: adminAbu),
+                    style: AppText.caption,
                   ),
                 ],
               ),
@@ -388,7 +390,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
               adminTanggalPendek(DateTime.parse(event['tglRaw'] as String)),
               style: const TextStyle(fontSize: 13, color: AppColors.textDark),
             ),
-            Text(_rupiah(event['harga'] as int), style: const TextStyle(fontSize: 11.5, color: adminAbu)),
+            Text(_rupiah(event['harga'] as int), style: AppText.caption),
           ],
         ),
         SizedBox(
@@ -418,8 +420,8 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
 
   Future<String?> _tanyaAlasan() {
     final kontrol = TextEditingController();
-    return showDialog<String>(
-      context: context,
+    return tampilDialogAdmin<String>(
+      context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Tolak event'),
         content: TextField(
@@ -440,7 +442,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
               final teks = kontrol.text.trim();
               if (teks.length >= 3) Navigator.pop(dialogContext, teks);
             },
-            child: const Text('Tolak', style: TextStyle(color: Color(0xFFDC2626))),
+            child: const Text('Tolak', style: TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -478,107 +480,88 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
         _ => 'Daftar',
       };
 
+  Widget _info(IconData ikon, String teks) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(ikon, size: 16, color: AppColors.textMuted),
+        const SizedBox(width: 6),
+        Flexible(child: Text(teks, style: AppText.small)),
+      ],
+    );
+  }
+
   void _showDetail(Map<String, dynamic> event) {
     final alasan = (event['alasan'] ?? '').toString();
+    final deskripsi = (event['deskripsi'] ?? '').toString().trim();
+    final status = event['status'] as String;
     final terjual = (event['terjual'] as num?)?.toInt() ?? 0;
     final kuota = (event['kuota'] as num?)?.toInt() ?? 0;
     final satuan = switch (event['tipe']) { 'tim' => 'tim', 'tiket' => 'tiket', _ => 'peserta' };
 
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(24),
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                EventImage(url: event['banner'] as String?, height: 170, width: double.infinity),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              event['judul'] as String,
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          _badgeStatus(event['status'] as String),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text('Oleh ${event['penyelenggara']}', style: const TextStyle(fontSize: 12.5, color: adminAbu)),
-                      const SizedBox(height: 18),
-                      Wrap(
-                        spacing: 24,
-                        runSpacing: 14,
-                        children: [
-                          _detailRow('Kategori', event['kategori'].toString()),
-                          _detailRow('Jenis', _jenis(event['tipe'] as String?)),
-                          _detailRow('Tanggal', event['tanggal'].toString()),
-                          _detailRow('Lokasi', event['lokasi'].toString()),
-                          _detailRow('Harga', _rupiah(event['harga'] as int)),
-                          _detailRow('Terisi', '$terjual dari $kuota $satuan'),
-                        ],
-                      ),
-                      if (alasan.isNotEmpty) ...[
-                        const SizedBox(height: 16),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFFCA5A5)),
-                          ),
-                          child: Text(
-                            'Alasan penolakan: $alasan',
-                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF991B1B)),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: AdminTombol(label: 'Tutup', onTap: () => Navigator.pop(dialogContext)),
-                  ),
-                ),
-              ],
+    tampilDialogAdmin<void>(
+      context,
+      builder: (dialogContext) => AdminDialogDetail(
+        lebar: 560,
+        banner: EventImage(url: event['banner'] as String?, height: 190, width: double.infinity),
+        judul: event['judul'] as String,
+        subjudul: 'Oleh ${event['penyelenggara']}',
+        lencana: _badgeStatus(status),
+        aksi: [
+          if (status == 'Menunggu Verifikasi')
+            AdminTombolAksi(
+              label: 'Tolak',
+              jenis: AdminAksi.tolak,
+              onTap: () {
+                Navigator.pop(dialogContext);
+                _ubahStatus(event, 'Ditolak');
+              },
             ),
+          if (status == 'Menunggu Verifikasi' || status == 'Ditolak')
+            AdminTombolAksi(
+              label: 'Setujui',
+              jenis: AdminAksi.setujui,
+              onTap: () {
+                Navigator.pop(dialogContext);
+                _ubahStatus(event, 'Dipublikasikan');
+              },
+            ),
+        ],
+        isi: [
+          const Text('Deskripsi event', style: AppText.label),
+          const SizedBox(height: 6),
+          deskripsi.isEmpty
+              ? const Text('Penyelenggara belum menulis deskripsi.', style: AppText.small)
+              : SelectableText(deskripsi, style: AppText.body),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 18,
+            runSpacing: 8,
+            children: [
+              _info(Icons.sell_outlined, '${event['kategori']} · ${_jenis(event['tipe'] as String?)}'),
+              _info(Icons.event_outlined, event['tanggal'].toString()),
+              _info(Icons.place_outlined, event['lokasi'].toString()),
+              _info(Icons.payments_outlined, _rupiah(event['harga'] as int)),
+              _info(Icons.groups_outlined, 'Kuota $kuota $satuan, terisi $terjual'),
+            ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _detailRow(String label, String value) {
-    return SizedBox(
-      width: 240,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 11.5, color: adminAbu)),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
-          ),
+          if (kuota > 0) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: (terjual / kuota).clamp(0.0, 1.0),
+                minHeight: 6,
+                color: AppColors.primaryBlue,
+                backgroundColor: AppColors.divider,
+              ),
+            ),
+          ],
+          if (alasan.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            AdminKotakAlasan(judul: 'Alasan penolakan', isi: alasan),
+          ],
+          const SizedBox(height: 12),
         ],
       ),
     );
