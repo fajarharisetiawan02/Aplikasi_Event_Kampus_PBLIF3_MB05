@@ -11,6 +11,8 @@ import '../../utils/app_colors.dart';
 import '../../utils/app_nav.dart';
 import 'payment_screen.dart';
 import '../../widgets/event_image.dart';
+import '../../widgets/app_input.dart';
+import '../../utils/app_text.dart';
 
 class EventDetailScreen extends StatefulWidget {
   final EventModel event;
@@ -115,25 +117,25 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                               const SizedBox(width: 8),
                               _chip(
                                 event.isTiket ? 'Tiket' : (event.isTim ? 'Tim' : 'Daftar'),
-                                const Color(0xFF475569),
+                                AppColors.textBody,
                               ),
                               if (event.isGratis) ...[
                                 const SizedBox(width: 8),
-                                _chip('Gratis', const Color(0xFF16A34A)),
+                                _chip('Gratis', AppColors.success),
                               ],
                             ],
                           ),
                           const SizedBox(height: 12),
                           Text(
                             event.judul,
-                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                            style: AppText.heading,
                           ),
                           const SizedBox(height: 18),
                           _infoCard(event),
                           const SizedBox(height: 22),
                           const Text(
                             'Tentang Event',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                            style: AppText.sectionTitle,
                           ),
                           const SizedBox(height: 8),
                           Container(
@@ -141,14 +143,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(16),
                               boxShadow: [
                                 BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
                               ],
                             ),
                             child: Text(
                               event.deskripsi,
-                              style: const TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF475569)),
+                              style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.textBody),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -182,24 +184,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   // Kolom isian di form pendaftaran tim: kotak bersudut membulat, seragam.
   InputDecoration _isian(String hint, {IconData? icon}) {
-    OutlineInputBorder garis(Color warna) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: warna),
-        );
-
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-      counterText: '',
-      isDense: true,
-      filled: true,
-      fillColor: const Color(0xFFF8FAFC),
-      prefixIcon: icon == null ? null : Icon(icon, size: 18, color: const Color(0xFF94A3B8)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: garis(const Color(0xFFE2E8F0)),
-      enabledBorder: garis(const Color(0xFFE2E8F0)),
-      focusedBorder: garis(AppColors.primaryBlue),
-    );
+    return appInput(hint: hint, icon: icon, padat: true, sembunyikanCounter: true);
   }
 
   Widget _infoCard(EventModel event) {
@@ -207,7 +192,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
         ],
@@ -280,7 +265,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             children: [
               const Icon(Icons.phone_outlined, size: 19, color: AppColors.primaryBlue),
               const SizedBox(width: 12),
-              const Text('Narahubung', style: TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+              const Text('Narahubung', style: AppText.small),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -290,13 +275,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       Text(
                         nama,
                         textAlign: TextAlign.right,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                        style: AppText.itemTitle,
                       ),
                     if (ada)
                       Text(
                         event.narahubungTelepon,
                         textAlign: TextAlign.right,
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+                        style: const TextStyle(fontSize: 13, color: AppColors.textBody),
                       ),
                   ],
                 ),
@@ -318,7 +303,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       foregroundColor: Colors.white,
                       minimumSize: const Size(0, 38),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -328,7 +313,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.primaryBlue),
                     style: IconButton.styleFrom(
                       backgroundColor: AppColors.primaryBlue.withValues(alpha: 0.1),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ],
@@ -347,13 +332,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         children: [
           Icon(icon, size: 19, color: AppColors.primaryBlue),
           const SizedBox(width: 12),
-          Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+          Text(label, style: AppText.small),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+              style: AppText.itemTitle,
             ),
           ),
         ],
@@ -366,7 +351,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+        border: Border(top: BorderSide(color: AppColors.divider)),
       ),
       child: SafeArea(
         top: false,
@@ -376,7 +361,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Harga', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                const Text('Harga', style: AppText.tiny),
                 const SizedBox(height: 2),
                 Text(
                   event.hargaLabel,
@@ -394,7 +379,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 height: 50,
                 child: ElevatedButton(
                   onPressed: _bisaDaftar ? _openRegisterSheet : null,
-                  child: Text(_labelTombol, style: const TextStyle(fontSize: 15)),
+                  child: Text(_labelTombol, style: const TextStyle(fontSize: 16)),
                 ),
               ),
             ),
@@ -450,13 +435,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     child: Container(
                       width: 40,
                       height: 4,
-                      decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(4)),
+                      decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(4)),
                     ),
                   ),
                   const SizedBox(height: 18),
                   Text(_pakaiTiket ? 'Konfirmasi Pemesanan' : (_tim ? 'Pendaftaran Tim' : 'Konfirmasi Pendaftaran'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
-                  Text(_event.judul, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+                  Text(_event.judul, style: AppText.small),
                   const SizedBox(height: 20),
                   Text(
                     _pakaiTiket
@@ -464,7 +449,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         : (_tim
                             ? 'Kamu mendaftar sebagai perwakilan tim. Satu akun hanya dapat mendaftarkan satu tim.'
                             : 'Satu akun hanya dapat mendaftar satu kali untuk event ini.'),
-                    style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+                    style: const TextStyle(fontSize: 13, color: AppColors.textBody),
                   ),
                   const Divider(height: 24),
                   if (_tim) ...[
@@ -485,7 +470,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         ),
                         Text(
                           '${anggota.length} dari $minAnggota-$maxAnggota orang',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          style: AppText.caption,
                         ),
                       ],
                     ),
@@ -561,7 +546,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   ),
                   if (error != null) ...[
                     const SizedBox(height: 12),
-                    Text(error!, style: const TextStyle(fontSize: 12, color: Colors.red)),
+                    Text(error!, style: const TextStyle(fontSize: 12, color: AppColors.danger)),
                   ],
                   const SizedBox(height: 18),
                   SizedBox(
@@ -669,8 +654,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final lihatTiket = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        icon: const Icon(Icons.check_circle_rounded, size: 52, color: Color(0xFF16A34A)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        icon: const Icon(Icons.check_circle_rounded, size: 52, color: AppColors.success),
         title: Text(_judulSukses),
         content: Text(
           aktif

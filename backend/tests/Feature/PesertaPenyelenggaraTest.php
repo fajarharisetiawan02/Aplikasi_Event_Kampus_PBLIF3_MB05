@@ -13,8 +13,13 @@ class PesertaPenyelenggaraTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function akun(string $email, array $roles, string $nim = '3312511101'): User
+    private int $urutNim = 3312511100;
+
+    private function akun(string $email, array $roles, ?string $nim = null): User
     {
+        // NIM harus unik, jadi kalau tidak diisi dibuat berurutan per akun
+        $nim ??= (string) ++$this->urutNim;
+
         $user = new User([
             'nama' => 'Akun ' . $email,
             'email' => $email,

@@ -12,7 +12,7 @@ class User extends Authenticatable
 {
     use HasApiTokens, Notifiable;
 
-    // is_admin dan roles sengaja tidak masuk fillable supaya tidak bisa diisi dari request
+    // is_admin, roles, dan nonaktif_at sengaja tidak masuk fillable supaya tidak bisa diisi dari request
     protected $fillable = ['nama', 'email', 'password', 'nim', 'no_hp'];
 
     protected $hidden = ['password', 'remember_token', 'otp_hash'];
@@ -23,6 +23,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'otp_expires_at' => 'datetime',
             'otp_sent_at' => 'datetime',
+            'nonaktif_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
             'roles' => 'array',
@@ -49,11 +50,43 @@ class User extends Authenticatable
         return in_array('panitia', $this->roles ?? [], true);
     }
 
+    // Akun yang dinonaktifkan admin tidak bisa masuk.
+    public function isNonaktif(): bool
+    {
+        return $this->nonaktif_at !== null;
+    }
+
     // Akun yang baru mendaftar menyimpan kode OTP sampai emailnya diverifikasi.
     // Akun lama dan akun panitia tidak punya kode ini, jadi tidak terpengaruh.
     public function menungguVerifikasi(): bool
     {
         return $this->otp_hash !== null;
+    }
+
+    // Nama peran untuk tampilan admin: Admin, Penyelenggara, Panitia, atau Mahasiswa.
+    public function namaPeran(): string
+    {
+        return match (true) {
+            (bool) $this->is_admin => 'Admin',
+            $this->isPenyelenggara() => 'Penyelenggara',
+            $this->isPanitia() => 'Panitia',
+            default => 'Mahasiswa',
+        };
+    }
+
+    // Bentuk data untuk daftar pengguna di panel admin.
+    public function toAdminArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'nama' => $this->nama,
+            'email' => $this->email,
+            'nim' => $this->nim,
+            'no_hp' => $this->no_hp,
+            'peran' => $this->namaPeran(),
+            'aktif' => ! $this->isNonaktif(),
+            'bergabung' => $this->created_at?->toIso8601String(),
+        ];
     }
 
     public function toApiArray(?string $token = null): array

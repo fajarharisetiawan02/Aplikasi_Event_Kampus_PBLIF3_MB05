@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../utils/app_colors.dart';
+import '../../widgets/app_input.dart';
 import 'admin_shell.dart';
 import 'admin_widgets.dart';
 
@@ -60,24 +61,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
   }
 
-  InputDecoration _dekor(String hint, IconData ikon, {Widget? akhir}) {
-    OutlineInputBorder garis(Color c, [double w = 1]) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: c, width: w),
-        );
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-      prefixIcon: Icon(ikon, size: 20, color: adminAbu),
-      suffixIcon: akhir,
-      filled: true,
-      fillColor: const Color(0xFFF8FAFF),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-      border: garis(const Color(0xFFD1D9E6)),
-      enabledBorder: garis(const Color(0xFFD1D9E6)),
-      focusedBorder: garis(AppColors.primaryBlue, 1.5),
-    );
-  }
+  InputDecoration _dekor(String hint, IconData ikon, {Widget? akhir}) =>
+      appInput(hint: hint, icon: ikon, suffix: akhir);
 
   Widget _label(String t) {
     return Padding(
@@ -158,7 +143,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: const Color(0xFFFDECEC),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

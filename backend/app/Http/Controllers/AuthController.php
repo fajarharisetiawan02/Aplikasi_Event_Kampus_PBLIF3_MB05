@@ -89,6 +89,10 @@ class AuthController extends Controller
             ], 403);
         }
 
+        if ($user->isNonaktif()) {
+            return response()->json(['message' => 'Akun ini dinonaktifkan oleh admin.'], 403);
+        }
+
         if ($user->isPanitia() && $user->panitia?->nonaktif_at) {
             return response()->json(['message' => 'Akun panitia ini sudah dinonaktifkan.'], 403);
         }

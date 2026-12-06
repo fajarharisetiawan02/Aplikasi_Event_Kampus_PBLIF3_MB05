@@ -5,6 +5,7 @@ import '../../services/auth_service.dart';
 import '../../services/dashboard_service.dart';
 import '../../utils/app_colors.dart';
 import '../../widgets/event_image.dart';
+import '../../utils/app_text.dart';
 
 class OrganizerDashboardScreen extends StatefulWidget {
   final VoidCallback onOpenEvent;
@@ -104,7 +105,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
       if (d.eventDitolak > 0) ...[
         _infoCard(
           Icons.error_outline_rounded,
-          const Color(0xFFDC2626),
+          AppColors.danger,
           '${d.eventDitolak} event ditolak admin',
           'Buka tab Event untuk melihat alasan dan mengajukan ulang',
           widget.onOpenEvent,
@@ -135,7 +136,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
         children: [
           Expanded(child: _statCard(Icons.event_note_rounded, AppColors.primaryBlue, '${d.totalEvent}', 'Total event')),
           const SizedBox(width: 8),
-          Expanded(child: _statCard(Icons.play_circle_outline_rounded, const Color(0xFF16A34A), '${d.eventAktif}', 'Event aktif')),
+          Expanded(child: _statCard(Icons.play_circle_outline_rounded, AppColors.success, '${d.eventAktif}', 'Event aktif')),
         ],
       ),
       const SizedBox(height: 8),
@@ -154,7 +155,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
           const Expanded(
             child: Text(
               'Event terbaru',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+              style: AppText.sectionTitle,
             ),
           ),
           GestureDetector(
@@ -188,14 +189,14 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
       children: [
         const Text(
           'Dashboard penyelenggara',
-          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+          style: AppText.caption,
         ),
         const SizedBox(height: 2),
         Text(
           nama,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textDark),
+          style: AppText.pageTitle,
         ),
       ],
     );
@@ -207,12 +208,12 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
       decoration: _cardDecoration(),
       child: Column(
         children: [
-          const Icon(Icons.cloud_off_rounded, size: 36, color: Color(0xFF94A3B8)),
+          const Icon(Icons.cloud_off_rounded, size: 36, color: AppColors.textHint),
           const SizedBox(height: 10),
           Text(
             _error ?? 'Data dashboard belum bisa dimuat.',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+            style: AppText.small,
           ),
           const SizedBox(height: 12),
           OutlinedButton(onPressed: _muat, child: const Text('Coba lagi')),
@@ -229,7 +230,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
       child: const Text(
         'Belum ada event. Buat event pertamamu di tab Event.',
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+        style: AppText.small,
       ),
     );
   }
@@ -238,9 +239,9 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   Widget _infoCard(IconData ikon, Color warna, String judul, String keterangan, VoidCallback onTap) {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(14),
@@ -268,12 +269,12 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                     const SizedBox(height: 2),
                     Text(
                       keterangan,
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                      style: AppText.tiny,
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
             ],
           ),
         ),
@@ -288,7 +289,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       boxShadow: [
         BoxShadow(
           color: Colors.black.withValues(alpha: 0.04),
@@ -310,7 +311,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
             height: 32,
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, size: 18, color: color),
           ),
@@ -321,13 +322,13 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
               children: [
                 Text(
                   nilai,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                  style: AppText.title,
                 ),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                  style: AppText.tiny,
                 ),
               ],
             ),
@@ -346,7 +347,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
             color: AppColors.primaryBlue.withValues(alpha: 0.25),
@@ -377,7 +378,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: const Text(
               'Semua event',
@@ -396,15 +397,15 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   (String, Color) _labelStatus(String status) {
     switch (status) {
       case 'published':
-        return ('Terbit', const Color(0xFF16A34A));
+        return ('Terbit', AppColors.success);
       case 'pending':
         return ('Menunggu persetujuan', AppColors.accentOrange);
       case 'rejected':
-        return ('Ditolak', const Color(0xFFDC2626));
+        return ('Ditolak', AppColors.danger);
       case 'cancelled':
-        return ('Dibatalkan', const Color(0xFF64748B));
+        return ('Dibatalkan', AppColors.textMuted);
       default:
-        return ('Draf', const Color(0xFF64748B));
+        return ('Draf', AppColors.textMuted);
     }
   }
 
@@ -414,9 +415,9 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
 
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: () => _soon('Detail event segera hadir'),
         child: Container(
           padding: const EdgeInsets.all(14),
@@ -438,19 +439,19 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                           e.judul,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                          style: AppText.cardTitle,
                         ),
                         const SizedBox(height: 5),
                         Row(
                           children: [
-                            const Icon(Icons.calendar_today_outlined, size: 12, color: Color(0xFF64748B)),
+                            const Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textMuted),
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(
                                 _tanggal(e.tanggal),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                style: AppText.tiny,
                               ),
                             ),
                           ],
@@ -458,14 +459,14 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                         const SizedBox(height: 3),
                         Row(
                           children: [
-                            const Icon(Icons.location_on_outlined, size: 12, color: Color(0xFF64748B)),
+                            const Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(
                                 e.lokasi,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                style: AppText.tiny,
                               ),
                             ),
                           ],
@@ -485,19 +486,19 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
                 ],
               ),
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
-                child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+                child: Divider(height: 1, color: AppColors.surfaceMuted),
               ),
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: LinearProgressIndicator(
                   value: e.kuota == 0 ? 0 : (e.terjual / e.kuota).clamp(0.0, 1.0),
                   minHeight: 6,
-                  backgroundColor: const Color(0xFFE2E8F0),
+                  backgroundColor: AppColors.divider,
                   valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primaryBlue),
                 ),
               ),
@@ -507,14 +508,14 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                 children: [
                   Text(
                     '${e.terjual} / ${e.kuota} tiket',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                    style: AppText.label,
                   ),
                   Text(
                     gratis ? 'Tiket gratis' : 'Pendapatan ${_rupiah(e.pendapatan)}',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: gratis ? const Color(0xFF16A34A) : AppColors.primaryBlue,
+                      color: gratis ? AppColors.success : AppColors.primaryBlue,
                     ),
                   ),
                 ],

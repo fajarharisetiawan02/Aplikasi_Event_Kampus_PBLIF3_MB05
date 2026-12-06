@@ -3,6 +3,7 @@ import '../../services/auth_service.dart';
 import '../../utils/admin_store.dart';
 import '../../utils/app_colors.dart';
 import 'admin_widgets.dart';
+import '../../utils/app_text.dart';
 
 class AdminPengajuanScreen extends StatefulWidget {
   const AdminPengajuanScreen({super.key});
@@ -60,8 +61,8 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
   Future<String?> _tanyaAlasan(String judul, String isi, String tombol) {
     final c = TextEditingController();
     String? galat;
-    return showDialog<String>(
-      context: context,
+    return tampilDialogAdmin<String>(
+      context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
           title: Text(judul),
@@ -80,7 +81,6 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                   decoration: InputDecoration(
                     hintText: 'Tulis alasannya (dilihat oleh pemohon)',
                     errorText: galat,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
               ],
@@ -96,7 +96,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                 }
                 Navigator.pop(ctx, c.text.trim());
               },
-              child: Text(tombol, style: const TextStyle(color: Color(0xFF991B1B))),
+              child: Text(tombol, style: const TextStyle(color: AppColors.dangerDark)),
             ),
           ],
         ),
@@ -124,58 +124,163 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
     await _jalankan(() => cabutPengajuan(p.id, alasan), 'Peran ${p.nama} dicabut');
   }
 
+  // Bukti dibuka besar; bisa dicubit atau digeser untuk memeriksa detailnya.
+  void _bukaBukti(String url) {
+    tampilDialogAdmin<void>(
+      context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(24),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              minScale: 1,
+              maxScale: 5,
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Padding(
+                  padding: EdgeInsets.all(40),
+                  child: Text('Gambar bukti tidak bisa dimuat.', style: TextStyle(color: Colors.white)),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IconButton(
+                tooltip: 'Tutup',
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                style: IconButton.styleFrom(backgroundColor: Colors.black54),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _detail(Pengajuan p) {
-    Widget baris(String label, String nilai) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final lencana = _status(p.status);
+    final alasan = p.alasan ?? '';
+    final ringkas = p.jabatan.isEmpty ? p.organisasi : '${p.jabatan} di ${p.organisasi}';
+
+    tampilDialogAdmin<void>(
+      context,
+      builder: (ctx) => AdminDialogDetail(
+        lebar: 560,
+        judul: p.nama,
+        subjudul: p.email,
+        lencana: lencana,
+        depan: AdminAvatar(nama: p.nama, radius: 24),
+        aksi: [
+          if (p.status == StatusPengajuan.menunggu) ...[
+            AdminTombolAksi(
+              label: 'Tolak',
+              jenis: AdminAksi.tolak,
+              onTap: () {
+                Navigator.pop(ctx);
+                _tolak(p);
+              },
+            ),
+            AdminTombolAksi(
+              label: 'Setujui',
+              jenis: AdminAksi.setujui,
+              onTap: () {
+                Navigator.pop(ctx);
+                _jalankan(() => setujuiPengajuan(p.id), '${p.nama} kini menjadi penyelenggara');
+              },
+            ),
+          ],
+          if (p.status == StatusPengajuan.disetujui)
+            AdminTombolAksi(
+              label: 'Cabut',
+              jenis: AdminAksi.tolak,
+              ikon: Icons.block_rounded,
+              onTap: () {
+                Navigator.pop(ctx);
+                _cabut(p);
+              },
+            ),
+        ],
+        isi: [
+          Row(
             children: [
-              Text(label, style: const TextStyle(fontSize: 11, color: adminAbu)),
-              const SizedBox(height: 2),
-              Text(nilai.isEmpty ? '-' : nilai, style: const TextStyle(fontSize: 13, color: AppColors.textDark)),
+              const Icon(Icons.groups_outlined, size: 18, color: AppColors.textMuted),
+              const SizedBox(width: 8),
+              Expanded(child: Text(ringkas, style: AppText.subtitle)),
             ],
           ),
-        );
-
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Detail pengajuan'),
-        content: SizedBox(
-          width: 420,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                baris('Pemohon', '${p.nama} (${p.email})'),
-                baris('Organisasi', p.organisasi),
-                baris('Jabatan', p.jabatan),
-                baris('Diajukan', p.tanggal),
-                baris('Status', switch (p.status) {
-                  StatusPengajuan.menunggu => 'Menunggu',
-                  StatusPengajuan.disetujui => 'Disetujui',
-                  StatusPengajuan.ditolak => 'Ditolak',
-                  StatusPengajuan.dicabut => 'Dicabut',
-                }),
-                if ((p.alasan ?? '').isNotEmpty) baris('Alasan', p.alasan!),
-                const Text('Bukti', style: TextStyle(fontSize: 11, color: adminAbu)),
-                const SizedBox(height: 6),
-                if (p.buktiUrl == null)
-                  const Text('Tidak ada bukti yang diunggah.', style: TextStyle(fontSize: 13))
-                else
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.network(
-                      p.buktiUrl!,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Text('Gambar bukti tidak bisa dimuat.', style: TextStyle(fontSize: 13)),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(left: 26),
+            child: Text('Diajukan ${p.tanggal}', style: AppText.small),
+          ),
+          if (alasan.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            AdminKotakAlasan(
+              judul: p.status == StatusPengajuan.dicabut ? 'Alasan pencabutan' : 'Alasan penolakan',
+              isi: alasan,
+            ),
+          ],
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              const Icon(Icons.attach_file_rounded, size: 16, color: AppColors.textMuted),
+              const SizedBox(width: 6),
+              const Text('Bukti pendukung', style: AppText.label),
+              const Spacer(),
+              if (p.buktiUrl != null) const Text('Klik gambar untuk memperbesar', style: AppText.tiny),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (p.buktiUrl == null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: adminGaris),
+              ),
+              child: const Column(
+                children: [
+                  Icon(Icons.image_not_supported_outlined, size: 24, color: AppColors.iconSoft),
+                  SizedBox(height: 4),
+                  Text('Tidak ada bukti yang diunggah.', style: AppText.small),
+                ],
+              ),
+            )
+          else
+            MouseRegion(
+              cursor: SystemMouseCursors.zoomIn,
+              child: GestureDetector(
+                onTap: () => _bukaBukti(p.buktiUrl!),
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: adminGaris),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  constraints: const BoxConstraints(maxHeight: 380),
+                  child: Image.network(
+                    p.buktiUrl!,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Padding(
+                      padding: EdgeInsets.all(26),
+                      child: Text('Gambar bukti tidak bisa dimuat.', style: AppText.small),
                     ),
                   ),
-              ],
+                ),
+              ),
             ),
-          ),
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup'))],
+          const SizedBox(height: 12),
+        ],
       ),
     );
   }
@@ -262,9 +367,9 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(p.nama, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                  style: AppText.itemTitle),
               Text(p.email, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: adminAbu)),
+                  style: AppText.tiny),
             ],
           ),
         ),
@@ -277,7 +382,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _teks(p.organisasi),
-        if (p.jabatan.isNotEmpty) Text(p.jabatan, style: const TextStyle(fontSize: 11, color: adminAbu)),
+        if (p.jabatan.isNotEmpty) Text(p.jabatan, style: AppText.tiny),
       ],
     );
   }
@@ -352,7 +457,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                     AdminBaris(
                       sorot: tampil[i].status == StatusPengajuan.menunggu,
                       sel: [
-                        Text('${hal * _perHal + i + 1}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF667085))),
+                        Text('${hal * _perHal + i + 1}', style: AppText.small),
                         _orang(tampil[i]),
                         _organisasi(tampil[i]),
                         _teks(tampil[i].tanggal),

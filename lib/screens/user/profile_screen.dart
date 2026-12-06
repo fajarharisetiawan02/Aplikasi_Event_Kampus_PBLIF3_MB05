@@ -7,6 +7,7 @@ import 'edit_profile_screen.dart';
 import '../auth/login_screen.dart';
 import '../organizer/organizer_main_screen.dart';
 import 'ajukan_penyelenggara_screen.dart';
+import '../../utils/app_text.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -82,7 +83,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Hapus Akun'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -96,7 +97,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 decoration: InputDecoration(
                   labelText: 'Password',
                   errorText: error,
-                  border: const OutlineInputBorder(),
                 ),
               ),
             ],
@@ -107,7 +107,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: const Text('Batal'),
             ),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
               onPressed: loading
                   ? null
                   : () async {
@@ -184,7 +184,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _menuTile(
               icon: Icons.delete_outline_rounded,
               title: 'Hapus Akun',
-              color: Colors.red,
+              color: AppColors.danger,
               onTap: _deleteAccount,
             ),
           ]),
@@ -235,14 +235,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   user.nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                  style: AppText.sectionTitle,
                 ),
                 const SizedBox(height: 3),
                 Text(
                   user.email,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  style: AppText.caption,
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -289,14 +289,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } else if (pengajuan != null && pengajuan.menunggu) {
       judul = 'Pengajuan sedang diperiksa';
       isi = '${pengajuan.organisasi} • menunggu keputusan admin';
-      warna = const Color(0xFF8A4B00);
-      lencana = _lencana('Menunggu', const Color(0xFFFFF4E0), const Color(0xFF8A4B00));
+      warna = AppColors.warningDark;
+      lencana = _lencana('Menunggu', AppColors.warningSoft, AppColors.warningDark);
     } else if (pengajuan != null && pengajuan.bisaMengajukanLagi) {
       final dicabut = pengajuan.status == 'dicabut';
       judul = dicabut ? 'Peran penyelenggara dicabut' : 'Pengajuan ditolak';
       final alasan = (pengajuan.alasan ?? '').trim();
       isi = alasan.isEmpty ? 'Ketuk untuk mengajukan lagi' : '$alasan\nKetuk untuk mengajukan lagi';
-      warna = const Color(0xFF991B1B);
+      warna = AppColors.dangerDark;
       onTap = _bukaForm;
     } else {
       judul = 'Jadi penyelenggara';
@@ -306,9 +306,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(16),
@@ -323,15 +323,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     Text(
                       judul,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                      style: AppText.subtitle,
                     ),
                     const SizedBox(height: 2),
-                    Text(isi, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8), height: 1.4)),
+                    Text(isi, style: const TextStyle(fontSize: 11, color: AppColors.textHint, height: 1.4)),
                   ],
                 ),
               ),
               ?lencana,
-              if (onTap != null) const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
+              if (onTap != null) const Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
             ],
           ),
         ),
@@ -354,7 +354,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       boxShadow: [
         BoxShadow(
           color: Colors.black.withValues(alpha: 0.04),
@@ -370,7 +370,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       padding: const EdgeInsets.only(left: 4, bottom: 10),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark),
+        style: AppText.cardTitle,
       ),
     );
   }
@@ -384,7 +384,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _divider() {
-    return const Divider(height: 1, indent: 70, endIndent: 16, color: Color(0xFFF1F5F9));
+    return const Divider(height: 1, indent: 70, endIndent: 16, color: AppColors.surfaceMuted);
   }
 
   Widget _iconBubble(IconData icon, Color color) {
@@ -424,7 +424,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
-            if (showArrow) const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
+            if (showArrow) const Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
           ],
         ),
       ),

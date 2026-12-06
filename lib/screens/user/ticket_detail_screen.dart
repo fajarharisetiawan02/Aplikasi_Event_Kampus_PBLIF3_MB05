@@ -6,6 +6,7 @@ import '../../services/ticket_service.dart';
 import '../../utils/app_colors.dart';
 import '../../widgets/event_image.dart';
 import 'payment_screen.dart';
+import '../../utils/app_text.dart';
 
 class TicketDetailScreen extends StatefulWidget {
   final TicketModel ticket;
@@ -23,14 +24,14 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   Color get _statusColor {
     switch (_ticket.status) {
       case TicketStatus.aktif:
-        return const Color(0xFF16A34A);
+        return AppColors.success;
       case TicketStatus.menunggu:
         return AppColors.accentOrange;
       case TicketStatus.digunakan:
-        return Colors.grey;
+        return AppColors.textMuted;
       case TicketStatus.kadaluarsa:
       case TicketStatus.dibatalkan:
-        return Colors.red;
+        return AppColors.danger;
     }
   }
 
@@ -55,13 +56,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Batalkan Pendaftaran'),
         content: const Text('Pendaftaran ini akan dibatalkan dan kuota dikembalikan. Lanjutkan?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Tidak')),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Batalkan'),
           ),
@@ -83,7 +84,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
       );
     } finally {
       if (mounted) setState(() => _cancelling = false);
@@ -105,7 +106,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6)),
                 ],
@@ -121,7 +122,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                         Text(
                           ticket.eventTitle,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                          style: AppText.title,
                         ),
                         const SizedBox(height: 6),
                         Container(
@@ -139,7 +140,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey.shade200),
+                            border: Border.all(color: AppColors.divider),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Opacity(
@@ -160,8 +161,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                                   padding: const EdgeInsets.all(5),
                                   decoration: BoxDecoration(
                                     color: Colors.white,
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: const Color(0xFFD9DEE5)),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: AppColors.divider),
                                     boxShadow: [
                                       BoxShadow(
                                         color: Colors.black.withValues(alpha: 0.12),
@@ -185,7 +186,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                         Text(
                           _hint(ticket),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                          style: AppText.caption,
                         ),
                         const SizedBox(height: 24),
                         const Divider(),
@@ -238,8 +239,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 height: 48,
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    side: const BorderSide(color: Colors.red),
+                    foregroundColor: AppColors.danger,
+                    side: const BorderSide(color: AppColors.danger),
                   ),
                   onPressed: _cancelling ? null : _cancel,
                   child: _cancelling
@@ -277,16 +278,16 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppColors.divider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Anggota (${ticket.anggota.length})',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < ticket.anggota.length; i++)
@@ -296,12 +297,12 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 children: [
                   SizedBox(
                     width: 20,
-                    child: Text('${i + 1}.', style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                    child: Text('${i + 1}.', style: AppText.small),
                   ),
                   Expanded(
                     child: Text(
                       ticket.anggota[i].nama,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                      style: AppText.itemTitle,
                     ),
                   ),
                   if (i == 0) _penanda('Ketua'),
@@ -337,12 +338,12 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       children: [
         Icon(icon, size: 18, color: AppColors.primaryBlue),
         const SizedBox(width: 10),
-        Text('$label  ', style: const TextStyle(fontSize: 13, color: Colors.grey)),
+        Text('$label  ', style: AppText.small),
         Expanded(
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+            style: AppText.itemTitle,
           ),
         ),
       ],

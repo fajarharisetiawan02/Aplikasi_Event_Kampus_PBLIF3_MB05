@@ -99,7 +99,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.white, AppColors.background, Color(0xFFE6F0FF)],
+            colors: [Colors.white, AppColors.background, AppColors.infoSoft],
           ),
         ),
         child: Center(
@@ -123,7 +123,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                   position: Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(_tagline),
                   child: const Text(
                     'Temukan & Kelola Event Kampusmu',
-                    style: TextStyle(fontSize: 14.5, color: Color(0xFF5B6478), letterSpacing: 0.2),
+                    style: TextStyle(fontSize: 14, color: AppColors.textMuted, letterSpacing: 0.2),
                   ),
                 ),
               ),

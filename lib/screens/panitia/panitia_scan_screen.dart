@@ -5,6 +5,7 @@ import '../../services/auth_service.dart';
 import '../../services/panitia_service.dart';
 import '../../utils/app_colors.dart';
 import '../auth/login_screen.dart';
+import '../../utils/app_text.dart';
 
 // Satu-satunya layar akun panitia: memindai QR tiket untuk event yang dijaga.
 class PanitiaScanScreen extends StatefulWidget {
@@ -15,12 +16,12 @@ class PanitiaScanScreen extends StatefulWidget {
 }
 
 class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
-  static const _hijau = Color(0xFF145C33);
-  static const _hijauMuda = Color(0xFFE8F7EE);
-  static const _merah = Color(0xFF991B1B);
-  static const _merahMuda = Color(0xFFFDECEC);
-  static const _kuning = Color(0xFF8A4B00);
-  static const _kuningMuda = Color(0xFFFFF4E0);
+  static const _hijau = AppColors.successDark;
+  static const _hijauMuda = AppColors.successSoft;
+  static const _merah = AppColors.dangerDark;
+  static const _merahMuda = AppColors.dangerSoft;
+  static const _kuning = AppColors.warningDark;
+  static const _kuningMuda = AppColors.warningSoft;
 
   final MobileScannerController _controller = MobileScannerController();
 
@@ -169,7 +170,7 @@ class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
               Container(
                 width: 36,
                 height: 4,
-                decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(2)),
               ),
               const SizedBox(height: 16),
               Container(
@@ -179,15 +180,15 @@ class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
                 child: Icon(gaya.ikon, size: 28, color: gaya.warna),
               ),
               const SizedBox(height: 12),
-              Text(gaya.judul, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+              Text(gaya.judul, style: AppText.title),
               const SizedBox(height: 4),
-              Text(pesan, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              Text(pesan, textAlign: TextAlign.center, style: AppText.caption),
               if (baris.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(color: const Color(0xFFF5F8FF), borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(16)),
                   child: Column(
                     children: [
                       for (final b in baris)
@@ -195,12 +196,12 @@ class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Row(
                             children: [
-                              SizedBox(width: 52, child: Text(b.key, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
+                              SizedBox(width: 52, child: Text(b.key, style: AppText.caption)),
                               Expanded(
                                 child: Text(
                                   b.value,
                                   textAlign: TextAlign.right,
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                                  style: AppText.itemTitle,
                                 ),
                               ),
                             ],
@@ -215,13 +216,13 @@ class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: const Color(0xFFF5F8FF), borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(16)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         '${r.hadir} dari ${r.total} peserta sudah check-in',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                        style: AppText.label,
                       ),
                       const SizedBox(height: 8),
                       ClipRRect(
@@ -229,7 +230,7 @@ class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
                         child: LinearProgressIndicator(
                           value: r.total == 0 ? 0 : r.hadir / r.total,
                           minHeight: 6,
-                          backgroundColor: const Color(0xFFE3EEFD),
+                          backgroundColor: AppColors.infoSoft,
                           valueColor: const AlwaysStoppedAnimation(AppColors.primaryBlue),
                         ),
                       ),
@@ -247,7 +248,7 @@ class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
                     foregroundColor: Colors.white,
                     elevation: 0,
                     minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   child: const Text('Scan berikutnya', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
@@ -275,7 +276,7 @@ class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
             onDetect: _onDetect,
             errorBuilder: (context, error) {
               return Container(
-                color: const Color(0xFFF4F7FC),
+                color: AppColors.surfaceMuted,
                 padding: const EdgeInsets.all(24),
                 child: Center(
                   child: Column(
@@ -454,13 +455,13 @@ class _DaftarHadirScreenState extends State<_DaftarHadirScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(_galat!, style: const TextStyle(color: Color(0xFF64748B))),
+                      Text(_galat!, style: const TextStyle(color: AppColors.textMuted)),
                       TextButton(onPressed: _muat, child: const Text('Coba lagi')),
                     ],
                   ),
                 )
               : _data.isEmpty
-                  ? const Center(child: Text('Belum ada peserta yang check-in', style: TextStyle(color: Color(0xFF64748B))))
+                  ? const Center(child: Text('Belum ada peserta yang check-in', style: TextStyle(color: AppColors.textMuted)))
                   : RefreshIndicator(
                       onRefresh: _muat,
                       child: ListView.separated(
@@ -471,22 +472,22 @@ class _DaftarHadirScreenState extends State<_DaftarHadirScreen> {
                           final p = _data[i];
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
                             child: Row(
                               children: [
-                                const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 20),
+                                const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 20),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(p.nama, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                                      Text(p.nama, style: AppText.subtitle),
                                       if (p.nim != null && p.nim!.isNotEmpty)
-                                        Text(p.nim!, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                                        Text(p.nim!, style: AppText.caption),
                                     ],
                                   ),
                                 ),
-                                Text(p.kode, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+                                Text(p.kode, style: const TextStyle(fontSize: 11, color: AppColors.textHint)),
                               ],
                             ),
                           );

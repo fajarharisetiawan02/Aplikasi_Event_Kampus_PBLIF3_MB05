@@ -3,6 +3,11 @@ import '../../models/panitia_model.dart';
 import '../../services/panitia_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/organizer_event_store.dart';
+import '../../widgets/detail_parts.dart';
+import '../../widgets/list_controls.dart';
+import '../../widgets/state_views.dart';
+import '../../widgets/app_input.dart';
+import '../../utils/app_text.dart';
 
 // Tab Panitia penyelenggara: tambah panitia untuk satu event. Panitia menerima email berisi password awal acak,
 // lalu hanya bisa memindai tiket event itu.
@@ -134,7 +139,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: Color(0xFFDC2626))),
+            child: const Text('Hapus', style: TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -188,18 +193,18 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
                   children: [
                     const Text(
                       'Panitia',
-                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                      style: AppText.pageTitle,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${_panitia.length} panitia',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                      style: AppText.caption,
                     ),
                     if (adaEvent) ...[
                       const SizedBox(height: 14),
-                      _kolomCari(),
+                      AppSearchField(controller: _cari, hint: 'Cari nama atau email', onChanged: (_) => setState(() {})),
                       const SizedBox(height: 10),
-                      _pemilihEvent(),
+                      SelectorBox(label: _eventTerpilih?.judul ?? 'Pilih event', onTap: _pilihEvent),
                       const SizedBox(height: 10),
                     ],
                   ],
@@ -212,66 +217,6 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
           ),
         );
       },
-    );
-  }
-
-  Widget _kolomCari() {
-    OutlineInputBorder garis(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: c),
-        );
-
-    return TextField(
-      controller: _cari,
-      onChanged: (_) => setState(() {}),
-      style: const TextStyle(fontSize: 14),
-      decoration: InputDecoration(
-        hintText: 'Cari nama atau email',
-        hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-        prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF94A3B8)),
-        suffixIcon: _cari.text.isEmpty
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.close_rounded, size: 18),
-                onPressed: () => setState(_cari.clear),
-              ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        border: garis(const Color(0xFFE5EAF5)),
-        enabledBorder: garis(const Color(0xFFE5EAF5)),
-        focusedBorder: garis(AppColors.primaryBlue),
-      ),
-    );
-  }
-
-  Widget _pemilihEvent() {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: _pilihEvent,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE5EAF5)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.event_note_outlined, size: 16, color: AppColors.primaryBlue),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                _eventTerpilih?.judul ?? 'Pilih event',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
-              ),
-            ),
-            const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Color(0xFF64748B)),
-          ],
-        ),
-      ),
     );
   }
 
@@ -291,7 +236,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
             children: [
               const Text(
                 'Pilih event',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                style: AppText.sectionTitle,
               ),
               const SizedBox(height: 6),
               Flexible(
@@ -328,31 +273,11 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
   Widget _filterChips() {
     int hitung(bool? aktif) => aktif == null ? _panitia.length : _panitia.where((p) => p.aktif == aktif).length;
 
-    Widget chip(String label, bool? nilai) {
-      final aktif = _filter == nilai;
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: GestureDetector(
+    Widget chip(String label, bool? nilai) => ChoicePill(
+          label: '$label (${hitung(nilai)})',
+          selected: _filter == nilai,
           onTap: () => setState(() => _filter = nilai),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: BoxDecoration(
-              color: aktif ? AppColors.primaryBlue : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: aktif ? AppColors.primaryBlue : const Color(0xFFDCE7FB)),
-            ),
-            child: Text(
-              '$label (${hitung(nilai)})',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: aktif ? Colors.white : AppColors.textDark,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+        );
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -371,30 +296,23 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
     if (_memuatEvent) return const Center(child: CircularProgressIndicator());
 
     if (!adaEvent) {
-      return _kosong(
-        Icons.event_busy_outlined,
-        'Belum ada event',
-        'Buat event dulu di tab Event, lalu tambahkan panitianya di sini.',
+      return const EmptyState(
+        icon: Icons.event_busy_outlined,
+        title: 'Belum ada event',
+        subtitle: 'Buat event dulu di tab Event, lalu tambahkan panitianya di sini.',
       );
     }
 
-    if (_galat != null) {
-      return _kosong(
-        Icons.cloud_off_rounded,
-        'Gagal memuat panitia',
-        _galat!,
-        aksi: TextButton(onPressed: _muatPanitia, child: const Text('Coba lagi')),
-      );
-    }
+    if (_galat != null) return ErrorState(message: _galat!, onRetry: _muatPanitia);
 
     if (_memuat && _panitia.isEmpty) return const Center(child: CircularProgressIndicator());
 
     if (tampil.isEmpty) {
       final belumAda = _panitia.isEmpty;
-      return _kosong(
-        Icons.groups_outlined,
-        belumAda ? 'Belum ada panitia' : 'Panitia tidak ditemukan',
-        belumAda
+      return EmptyState(
+        icon: Icons.groups_outlined,
+        title: belumAda ? 'Belum ada panitia' : 'Panitia tidak ditemukan',
+        subtitle: belumAda
             ? 'Tambahkan panitia. Mereka menerima email berisi password awal untuk login.'
             : 'Coba kata kunci atau filter lain.',
       );
@@ -415,20 +333,10 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
   }
 
   Widget _badge(bool aktif) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: aktif ? const Color(0xFFE8F7EE) : const Color(0xFFFFF4E0),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        aktif ? 'Aktif' : 'Belum login',
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: aktif ? const Color(0xFF145C33) : const Color(0xFF8A4B00),
-        ),
-      ),
+    return StatusBadge(
+      label: aktif ? 'Aktif' : 'Belum login',
+      textColor: aktif ? AppColors.successDark : AppColors.warningDark,
+      bgColor: aktif ? AppColors.successSoft : AppColors.warningSoft,
     );
   }
 
@@ -454,10 +362,10 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
             children: [
               CircleAvatar(
                 radius: 20,
-                backgroundColor: const Color(0xFFE3EEFD),
+                backgroundColor: AppColors.infoSoft,
                 child: Text(
                   inisial,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
                 ),
               ),
               const SizedBox(width: 12),
@@ -469,14 +377,14 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
                       p.nama,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                      style: AppText.cardTitle,
                     ),
                     const SizedBox(height: 3),
                     Text(
                       p.email,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                      style: AppText.tiny,
                     ),
                   ],
                 ),
@@ -506,32 +414,26 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(2)),
-                ),
-              ),
+              const SheetHandle(),
               const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       p.nama,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                      style: AppText.sectionTitle,
                     ),
                   ),
                   _badge(p.aktif),
                 ],
               ),
               const SizedBox(height: 10),
-              _baris('Email', p.email),
-              _baris('Telepon', (p.noHp == null || p.noHp!.isEmpty) ? '-' : p.noHp!),
-              _baris('Event', _eventTerpilih?.judul ?? '-'),
+              InfoRow(labelWidth: 56, label: 'Email', value: p.email),
+              InfoRow(labelWidth: 56, label: 'Telepon', value: (p.noHp == null || p.noHp!.isEmpty) ? '-' : p.noHp!),
+              InfoRow(labelWidth: 56, label: 'Event', value: _eventTerpilih?.judul ?? '-'),
               const SizedBox(height: 14),
               if (!p.aktif) ...[
-                _tombol('Kirim ulang password', Icons.forward_to_inbox_rounded, AppColors.primaryBlue, () {
+                ActionButton(label: 'Kirim ulang password', icon: Icons.forward_to_inbox_rounded, color: AppColors.primaryBlue, onTap: () {
                   Navigator.pop(ctx);
                   _kirimUlang(p);
                 }),
@@ -539,74 +441,16 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
                   padding: EdgeInsets.only(top: 8, bottom: 8),
                   child: Text(
                     'Panitia ini belum pernah login. Kirim ulang akan membuat password baru, dan password lama tidak berlaku.',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    style: AppText.tiny,
                   ),
                 ),
               ],
-              _tombol('Hapus panitia', Icons.delete_outline_rounded, const Color(0xFFDC2626), () {
+              ActionButton(label: 'Hapus panitia', icon: Icons.delete_outline_rounded, color: AppColors.danger, onTap: () {
                 Navigator.pop(ctx);
                 _hapus(p);
               }),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _baris(String label, String nilai) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 56,
-            child: Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-          ),
-          Expanded(
-            child: Text(
-              nilai,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _tombol(String label, IconData icon, Color warna, VoidCallback onTap) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton.icon(
-        onPressed: onTap,
-        icon: Icon(icon, size: 18),
-        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: warna,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          minimumSize: const Size.fromHeight(46),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-      ),
-    );
-  }
-
-  Widget _kosong(IconData ikon, String judul, String sub, {Widget? aksi}) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(ikon, size: 56, color: Colors.grey.shade300),
-            const SizedBox(height: 12),
-            Text(judul, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark)),
-            const SizedBox(height: 4),
-            Text(sub, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-            if (aksi != null) ...[const SizedBox(height: 8), aksi],
-          ],
         ),
       ),
     );
@@ -665,24 +509,7 @@ class _FormPanitiaState extends State<_FormPanitia> {
   }
 
   InputDecoration _dekor(String label, IconData ikon) {
-    OutlineInputBorder garis(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: c),
-        );
-
-    return InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-      prefixIcon: Icon(ikon, size: 20, color: const Color(0xFF94A3B8)),
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-      border: garis(const Color(0xFFE5EAF5)),
-      enabledBorder: garis(const Color(0xFFE5EAF5)),
-      focusedBorder: garis(AppColors.primaryBlue),
-      errorBorder: garis(const Color(0xFFDC2626)),
-      focusedErrorBorder: garis(const Color(0xFFDC2626)),
-    );
+    return appInput(label: label, icon: ikon);
   }
 
   @override
@@ -697,22 +524,16 @@ class _FormPanitiaState extends State<_FormPanitia> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(2)),
-                  ),
-                ),
+                const SheetHandle(),
                 const SizedBox(height: 14),
                 const Text(
                   'Tambah panitia',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                  style: AppText.sectionTitle,
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Untuk ${widget.namaEvent}. Email berisi password acak untuk login sebagai panitia.',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  style: AppText.caption,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -748,8 +569,8 @@ class _FormPanitiaState extends State<_FormPanitia> {
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(12)),
-                    child: Text(_galat!, style: const TextStyle(fontSize: 12, color: Color(0xFF991B1B))),
+                    decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(12)),
+                    child: Text(_galat!, style: const TextStyle(fontSize: 12, color: AppColors.dangerDark)),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -766,7 +587,7 @@ class _FormPanitiaState extends State<_FormPanitia> {
                       foregroundColor: Colors.white,
                       elevation: 0,
                       minimumSize: const Size.fromHeight(46),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
                   ),
                 ),

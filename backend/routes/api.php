@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminPenggunaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EventController;
@@ -48,6 +49,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/pengajuan-penyelenggara/{pengajuan}/setujui', [PengajuanPenyelenggaraController::class, 'setujui'])->whereNumber('pengajuan');
     Route::put('/pengajuan-penyelenggara/{pengajuan}/tolak', [PengajuanPenyelenggaraController::class, 'tolak'])->whereNumber('pengajuan');
     Route::put('/pengajuan-penyelenggara/{pengajuan}/cabut', [PengajuanPenyelenggaraController::class, 'cabut'])->whereNumber('pengajuan');
+
+    // Admin mengelola akun pengguna
+    Route::get('/admin/pengguna', [AdminPenggunaController::class, 'index']);
+    Route::put('/admin/pengguna/{pengguna}/aktif', [AdminPenggunaController::class, 'ubahAktif'])->whereNumber('pengguna');
 
     // Penyelenggara mengelola panitia per event
     Route::get('/events/{event}/panitia', [PanitiaController::class, 'index'])->whereNumber('event');

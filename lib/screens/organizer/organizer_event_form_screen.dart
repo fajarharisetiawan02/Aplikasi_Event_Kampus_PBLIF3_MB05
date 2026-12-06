@@ -5,6 +5,8 @@ import '../../services/event_service.dart';
 import '../../widgets/event_image.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/organizer_event_store.dart';
+import '../../widgets/app_input.dart';
+import '../../utils/app_text.dart';
 
 // Form buat/edit event dalam 3 langkah: Informasi, Tiket, Tinjau.
 // Kalau [event] diisi, form dipakai untuk mengedit event itu.
@@ -246,7 +248,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
         ),
         title: Text(
           _edit ? 'Edit event' : 'Buat event',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+          style: AppText.sectionTitle,
         ),
       ),
       body: Column(
@@ -280,7 +282,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: i <= _langkah ? AppColors.primaryBlue : const Color(0xFFE3EEFD),
+                    color: i <= _langkah ? AppColors.primaryBlue : AppColors.infoSoft,
                   ),
                   child: i < _langkah
                       ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
@@ -289,7 +291,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: i == _langkah ? Colors.white : const Color(0xFF64748B),
+                            color: i == _langkah ? Colors.white : AppColors.textMuted,
                           ),
                         ),
                 ),
@@ -299,7 +301,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: i == _langkah ? FontWeight.w600 : FontWeight.normal,
-                    color: i <= _langkah ? AppColors.primaryBlue : const Color(0xFF94A3B8),
+                    color: i <= _langkah ? AppColors.primaryBlue : AppColors.textHint,
                   ),
                 ),
               ],
@@ -309,7 +311,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                 child: Container(
                   height: 2,
                   margin: const EdgeInsets.only(bottom: 16, left: 6, right: 6),
-                  color: i < _langkah ? AppColors.primaryBlue : const Color(0xFFE3EEFD),
+                  color: i < _langkah ? AppColors.primaryBlue : AppColors.infoSoft,
                 ),
               ),
           ],
@@ -325,7 +327,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE5EAF5))),
+        border: Border(top: BorderSide(color: AppColors.divider)),
       ),
       child: SafeArea(
         top: false,
@@ -338,7 +340,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                   foregroundColor: AppColors.primaryBlue,
                   side: BorderSide(color: AppColors.primaryBlue.withValues(alpha: 0.4)),
                   minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 child: const Text('Simpan draft', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
@@ -352,7 +354,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                   foregroundColor: Colors.white,
                   elevation: 0,
                   minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(
                   terakhir ? (_menyimpan ? 'Menyimpan...' : 'Ajukan ke Admin') : 'Lanjut',
@@ -388,9 +390,9 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           DropdownButtonFormField<String>(
             initialValue: _kategori,
             decoration: _dekor(''),
-            hint: const Text('Pilih kategori', style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8))),
+            hint: const Text('Pilih kategori', style: TextStyle(fontSize: 13, color: AppColors.textHint)),
             style: const TextStyle(fontSize: 13, color: AppColors.textDark),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             items: [for (final k in kategoriEvent) DropdownMenuItem(value: k, child: Text(k))],
             onChanged: (v) => setState(() => _kategori = v),
             validator: (v) => v == null ? 'Pilih kategori' : null,
@@ -489,7 +491,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
             padding: EdgeInsets.only(top: 6, left: 4),
             child: Text(
               'Isi dengan nomor WhatsApp yang aktif.',
-              style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+              style: AppText.tiny,
             ),
           ),
         ],
@@ -565,10 +567,10 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                         children: [
                           Text(
                             'Unggah banner event',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                            style: AppText.itemTitle,
                           ),
                           SizedBox(height: 2),
-                          Text('Disarankan rasio 16:9, maks. 2 MB', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                          Text('Disarankan rasio 16:9, maks. 2 MB', style: AppText.tiny),
                         ],
                       ),
                     ],
@@ -600,19 +602,19 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     required VoidCallback onTap,
   }) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Container(
         height: 50,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: salah ? const Color(0xFFDC2626) : const Color(0xFFE5EAF5)),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: salah ? AppColors.danger : AppColors.divider),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 16, color: const Color(0xFF64748B)),
+            Icon(icon, size: 16, color: AppColors.textMuted),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -621,7 +623,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13,
-                  color: terisi ? AppColors.textDark : const Color(0xFF94A3B8),
+                  color: terisi ? AppColors.textDark : AppColors.textHint,
                 ),
               ),
             ),
@@ -634,7 +636,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
   Widget _pesanSalah(String teks) {
     return Padding(
       padding: const EdgeInsets.only(top: 6, left: 12),
-      child: Text(teks, style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
+      child: Text(teks, style: const TextStyle(fontSize: 12, color: AppColors.danger)),
     );
   }
 
@@ -663,7 +665,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
               'tim' => 'Perwakilan mendaftarkan tim beserta daftar anggotanya, cocok untuk lomba.',
               _ => 'Peserta mendaftar sebagai perorangan, cocok untuk seminar atau workshop.',
             },
-            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            style: AppText.caption,
           ),
           const SizedBox(height: 14),
           _label(_tipeAktif == 'tiket' ? 'Jenis tiket' : 'Biaya pendaftaran'),
@@ -691,18 +693,18 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF4E0),
+                color: AppColors.warningSoft,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF8A4B00)),
+                  Icon(Icons.info_outline_rounded, size: 16, color: AppColors.warningDark),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Pembayaran lewat QRIS. Pendaftaran aktif otomatis setelah pembayaran terdeteksi.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF8A4B00)),
+                      style: TextStyle(fontSize: 12, color: AppColors.warningDark),
                     ),
                   ),
                 ],
@@ -766,21 +768,21 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
   Widget _pilihanTipe(String nilai, String label, IconData icon) {
     final aktif = _tipeAktif == nilai;
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       onTap: () => setState(() => _tipe = nilai),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
           color: aktif ? AppColors.primaryBlue.withValues(alpha: 0.08) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: aktif ? AppColors.primaryBlue : const Color(0xFFE5EAF5),
+            color: aktif ? AppColors.primaryBlue : AppColors.divider,
             width: aktif ? 1.5 : 1,
           ),
         ),
         child: Column(
           children: [
-            Icon(icon, size: 22, color: aktif ? AppColors.primaryBlue : const Color(0xFF64748B)),
+            Icon(icon, size: 22, color: aktif ? AppColors.primaryBlue : AppColors.textMuted),
             const SizedBox(height: 6),
             Text(
               label,
@@ -798,21 +800,21 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
 
   Widget _pilihanJenis(String label, IconData icon, bool aktif) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       onTap: () => setState(() => _berbayar = label == 'Berbayar'),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
           color: aktif ? AppColors.primaryBlue.withValues(alpha: 0.08) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: aktif ? AppColors.primaryBlue : const Color(0xFFE5EAF5),
+            color: aktif ? AppColors.primaryBlue : AppColors.divider,
             width: aktif ? 1.5 : 1,
           ),
         ),
         child: Column(
           children: [
-            Icon(icon, size: 22, color: aktif ? AppColors.primaryBlue : const Color(0xFF64748B)),
+            Icon(icon, size: 22, color: aktif ? AppColors.primaryBlue : AppColors.textMuted),
             const SizedBox(height: 6),
             Text(
               label,
@@ -835,17 +837,17 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             _nama.text.trim(),
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textDark),
+            style: AppText.sectionTitle,
           ),
           const SizedBox(height: 4),
-          Text(_kategori ?? '-', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-          const Divider(height: 24, color: Color(0xFFF1F5F9)),
+          Text(_kategori ?? '-', style: AppText.caption),
+          const Divider(height: 24, color: AppColors.surfaceMuted),
           _baris(Icons.calendar_today_outlined, 'Tanggal', _tanggal == null ? '-' : tanggalEvent(_tanggal!)),
           _baris(Icons.access_time_rounded, 'Waktu', _waktu == null ? '-' : waktuEvent(_waktu!)),
           _baris(Icons.location_on_outlined, 'Lokasi', _lokasi.text.trim().isEmpty ? '-' : _lokasi.text.trim()),
@@ -856,7 +858,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
               'Narahubung',
               '${_narahubung.text.trim()} (${_telepon.text.trim()})',
             ),
-          const Divider(height: 24, color: Color(0xFFF1F5F9)),
+          const Divider(height: 24, color: AppColors.surfaceMuted),
           _baris(
             Icons.how_to_reg_outlined,
             'Jenis',
@@ -867,10 +869,10 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           if (_tipeAktif == 'tim')
             _baris(Icons.group_add_outlined, 'Anggota per tim', '${_minAnggota.text.trim()} - ${_maxAnggota.text.trim()} orang'),
           if (_deskripsi.text.trim().isNotEmpty) ...[
-            const Divider(height: 24, color: Color(0xFFF1F5F9)),
+            const Divider(height: 24, color: AppColors.surfaceMuted),
             Text(
               _deskripsi.text.trim(),
-              style: const TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF475569)),
+              style: const TextStyle(fontSize: 12, height: 1.5, color: AppColors.textBody),
             ),
           ],
         ],
@@ -884,16 +886,16 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: const Color(0xFF64748B)),
+          Icon(icon, size: 16, color: AppColors.textMuted),
           const SizedBox(width: 10),
           SizedBox(
             width: 96,
-            child: Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            child: Text(label, style: AppText.caption),
           ),
           Expanded(
             child: Text(
               nilai,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+              style: AppText.itemTitle,
             ),
           ),
         ],
@@ -908,29 +910,12 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
       padding: const EdgeInsets.only(bottom: 6, left: 2),
       child: Text(
         teks,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
+        style: AppText.label,
       ),
     );
   }
 
   InputDecoration _dekor(String hint, {IconData? icon}) {
-    OutlineInputBorder garis(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: c),
-        );
-
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-      prefixIcon: icon == null ? null : Icon(icon, size: 18, color: const Color(0xFF64748B)),
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: garis(const Color(0xFFE5EAF5)),
-      enabledBorder: garis(const Color(0xFFE5EAF5)),
-      focusedBorder: garis(AppColors.primaryBlue),
-      errorBorder: garis(const Color(0xFFDC2626)),
-      focusedErrorBorder: garis(const Color(0xFFDC2626)),
-    );
+    return appInput(hint: hint, icon: icon);
   }
 }

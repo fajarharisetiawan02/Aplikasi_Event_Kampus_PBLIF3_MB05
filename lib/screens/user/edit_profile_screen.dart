@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/app_input.dart';
+import '../../utils/app_colors.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -44,7 +46,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -65,7 +67,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 24),
                 TextFormField(
                   controller: _namaController,
-                  decoration: const InputDecoration(labelText: 'Nama Lengkap', prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder()),
+                  decoration: appInput(label: 'Nama Lengkap', icon: Icons.person_outline),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) return 'Nama wajib diisi';
                     if (value.trim().length < 3) return 'Nama minimal 3 karakter';
@@ -76,7 +78,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 TextFormField(
                   controller: _nimController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'NIM / NIP (opsional)', prefixIcon: Icon(Icons.badge_outlined), border: OutlineInputBorder()),
+                  decoration: appInput(label: 'NIM / NIP (opsional)', icon: Icons.badge_outlined),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) return null;
                     if (!RegExp(r'^[0-9]{6,15}$').hasMatch(value.trim())) return 'Hanya boleh angka (6-15 digit)';
@@ -87,7 +89,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 TextFormField(
                   controller: _noHpController,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Nomor HP', prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder()),
+                  decoration: appInput(label: 'Nomor HP', icon: Icons.phone_outlined),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) return 'Nomor HP wajib diisi';
                     if (!RegExp(r'^[0-9]{9,13}$').hasMatch(value.trim())) return 'Nomor HP tidak valid';

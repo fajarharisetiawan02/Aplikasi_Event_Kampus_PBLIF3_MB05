@@ -5,6 +5,7 @@ import '../../models/ticket_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ticket_service.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_text.dart';
 
 // Halaman pembayaran QRIS: menampilkan QR, menghitung mundur, dan memeriksa status
 // ke server secara berkala sampai pembayaran terdeteksi, dibatalkan, atau habis waktu.
@@ -81,7 +82,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     } on AuthException catch (e) {
       if (manual && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
         );
       }
     } finally {
@@ -94,13 +95,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final yakin = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Batalkan Pesanan'),
         content: const Text('Pesanan ini akan dibatalkan dan kuota dikembalikan. Lanjutkan?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Tidak')),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Batalkan'),
           ),
@@ -118,7 +119,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
       );
     } finally {
       if (mounted) setState(() => _membatalkan = false);
@@ -139,7 +140,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     } else if (_ticket.status == TicketStatus.dibatalkan) {
       isi = _tampilHasil(
         ikon: Icons.priority_high_rounded,
-        warna: const Color(0xFFDC2626),
+        warna: AppColors.danger,
         judul: 'Pesanan dibatalkan',
         keterangan: 'Waktu pembayaran habis atau pesanan dibatalkan. Kuota sudah dikembalikan.\nKamu bisa mendaftar lagi selama kuota masih ada.',
         tombol: 'Kembali ke event',
@@ -157,7 +158,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     } else {
       isi = _tampilHasil(
         ikon: Icons.check_rounded,
-        warna: const Color(0xFF16A34A),
+        warna: AppColors.success,
         judul: 'Pembayaran berhasil',
         keterangan: 'Tiketmu sudah aktif dan siap dipindai panitia.',
         tombol: 'Lihat tiket',
@@ -182,7 +183,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(color: AppColors.warningSoft, borderRadius: BorderRadius.circular(16)),
             child: Text(
               habis ? 'Memeriksa pembayaran...' : 'Bayar dalam $_waktuLabel',
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
@@ -194,12 +195,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 14, offset: const Offset(0, 4))],
             ),
             child: Column(
               children: [
-                const Text('Total pembayaran', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                const Text('Total pembayaran', style: AppText.caption),
                 const SizedBox(height: 4),
                 Text(
                   _ticket.payAmountLabel,
@@ -217,7 +218,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 Text(
                   _ticket.eventTitle,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: AppText.caption,
                 ),
               ],
             ),
@@ -229,7 +230,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               '1. Buka aplikasi e-wallet atau m-banking\n'
               '2. Pilih Scan atau QRIS, lalu arahkan ke kode di atas\n'
               '3. Bayar sesuai nominal yang tertera. Status berubah otomatis setelah pembayaran terdeteksi.',
-              style: TextStyle(fontSize: 12, height: 1.6, color: Color(0xFF475569)),
+              style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.textBody),
             ),
           ),
           const SizedBox(height: 18),
@@ -252,7 +253,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
           const SizedBox(height: 6),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             onPressed: _membatalkan ? null : _batalkan,
             child: _membatalkan
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -283,12 +284,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
             child: Icon(ikon, size: 44, color: warna),
           ),
           const SizedBox(height: 16),
-          Text(judul, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+          Text(judul, style: AppText.title),
           const SizedBox(height: 6),
           Text(
             keterangan,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, height: 1.5, color: Colors.grey),
+            style: const TextStyle(fontSize: 13, height: 1.5, color: AppColors.textMuted),
           ),
           if (rincian) ...[
             const SizedBox(height: 22),
@@ -326,13 +327,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 13, color: Colors.grey)),
+          Text(label, style: AppText.small),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               nilai,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+              style: AppText.itemTitle,
             ),
           ),
         ],

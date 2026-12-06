@@ -3,6 +3,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../services/auth_service.dart';
 import '../../services/pengajuan_service.dart';
 import '../../utils/app_colors.dart';
+import '../../widgets/app_input.dart';
+import '../../utils/app_text.dart';
 
 // Form pengajuan menjadi penyelenggara. Data diri diambil dari akun, jadi hanya perlu
 // organisasi, jabatan, dan (opsional) bukti seperti foto surat tugas atau SK pengurus.
@@ -83,24 +85,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
   }
 
   InputDecoration _dekor(String label, IconData ikon) {
-    OutlineInputBorder garis(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: c),
-        );
-
-    return InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-      prefixIcon: Icon(ikon, size: 20, color: const Color(0xFF94A3B8)),
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-      border: garis(const Color(0xFFE5EAF5)),
-      enabledBorder: garis(const Color(0xFFE5EAF5)),
-      focusedBorder: garis(AppColors.primaryBlue),
-      errorBorder: garis(const Color(0xFFDC2626)),
-      focusedErrorBorder: garis(const Color(0xFFDC2626)),
-    );
+    return appInput(label: label, icon: ikon);
   }
 
   Widget _catatan(IconData ikon, String teks) {
@@ -111,7 +96,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
         children: [
           Icon(ikon, size: 16, color: AppColors.primaryBlue),
           const SizedBox(width: 8),
-          Expanded(child: Text(teks, style: const TextStyle(fontSize: 12, color: Color(0xFF475569), height: 1.4))),
+          Expanded(child: Text(teks, style: const TextStyle(fontSize: 12, color: AppColors.textBody, height: 1.4))),
         ],
       ),
     );
@@ -140,12 +125,12 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
               children: [
                 const Text(
                   'Ajukan akunmu',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                  style: AppText.pageTitle,
                 ),
                 const SizedBox(height: 4),
                 const Text(
                   'Admin akan memeriksa pengajuanmu sebelum kamu bisa membuat event.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  style: AppText.caption,
                 ),
                 const SizedBox(height: 16),
                 Container(
@@ -156,7 +141,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                     children: [
                       CircleAvatar(
                         radius: 20,
-                        backgroundColor: const Color(0xFFE3EEFD),
+                        backgroundColor: AppColors.infoSoft,
                         child: Text(
                           (user?.nama.isNotEmpty ?? false) ? user!.nama[0].toUpperCase() : '?',
                           style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
@@ -167,11 +152,11 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(user?.nama ?? '-', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                            Text(user?.nama ?? '-', style: AppText.cardTitle),
                             const SizedBox(height: 2),
                             Text(
                               [user?.email, user?.nim].whereType<String>().where((e) => e.isNotEmpty).join('  •  '),
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              style: AppText.tiny,
                             ),
                           ],
                         ),
@@ -197,21 +182,21 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                 ),
                 const SizedBox(height: 12),
                 InkWell(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                   onTap: _mengunggah ? null : _pilihBukti,
                   child: Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE5EAF5)),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.divider),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           _bukti == null ? Icons.upload_file_outlined : Icons.check_circle_rounded,
-                          color: _bukti == null ? const Color(0xFF94A3B8) : const Color(0xFF16A34A),
+                          color: _bukti == null ? AppColors.textHint : AppColors.success,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -220,14 +205,14 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                             children: [
                               Text(
                                 _bukti == null ? 'Unggah bukti (opsional)' : 'Bukti terunggah',
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                                style: AppText.subtitle,
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 _namaBukti ?? 'Foto surat tugas atau SK pengurus, JPG/PNG maks. 2 MB',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                style: AppText.tiny,
                               ),
                             ],
                           ),
@@ -242,7 +227,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: const Color(0xFFF1F6FE), borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(color: const Color(0xFFF1F6FE), borderRadius: BorderRadius.circular(16)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -257,8 +242,8 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(12)),
-                    child: Text(_galat!, style: const TextStyle(fontSize: 12, color: Color(0xFF991B1B))),
+                    decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(12)),
+                    child: Text(_galat!, style: const TextStyle(fontSize: 12, color: AppColors.dangerDark)),
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -271,7 +256,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                       foregroundColor: Colors.white,
                       elevation: 0,
                       minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     child: _kirim
                         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))

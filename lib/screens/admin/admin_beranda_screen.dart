@@ -101,7 +101,7 @@ class AdminBerandaScreen extends StatelessWidget {
                 foregroundColor: adminNavy,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               child: const Text('Tinjau pengajuan', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
             ),
@@ -285,7 +285,7 @@ class AdminBerandaScreen extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               color: AppColors.primaryBlue.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(Icons.event_rounded, size: 21, color: AppColors.primaryBlue),
           ),
