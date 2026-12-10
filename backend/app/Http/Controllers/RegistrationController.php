@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Event;
 use App\Models\Registration;
+use App\Models\TicketType;
 use App\Models\User;
 use App\Services\PayKitaService;
 use Illuminate\Http\JsonResponse;
@@ -23,8 +24,10 @@ class RegistrationController extends Controller
     {
         $request->validate([
             'metode' => ['nullable', 'in:cash,qris'],
+            'jenis_tiket_id' => ['nullable', 'integer'],
         ]);
         $metode = $request->input('metode', 'cash');
+        $jenisId = $request->input('jenis_tiket_id');
 
         // Satu akun hanya mendapat satu tiket per event, jumlah dari klien diabaikan.
         $jumlah = 1;
@@ -41,6 +44,15 @@ class RegistrationController extends Controller
 
         if ($event->tanggal->isBefore(today())) {
             return response()->json(['message' => 'Pendaftaran event ini sudah ditutup.'], 422);
+        }
+
+        // Event dengan jenis tiket: peserta wajib memilih salah satunya.
+        if ($event->jenisTiket->isNotEmpty()) {
+            if (! $jenisId || ! $event->jenisTiket->contains('id', (int) $jenisId)) {
+                return response()->json(['message' => 'Pilih jenis tiket terlebih dahulu.'], 422);
+            }
+        } else {
+            $jenisId = null;
         }
 
         // Event tim: ketua mendaftar dengan nama tim dan daftar anggota.
@@ -73,7 +85,7 @@ class RegistrationController extends Controller
                 ->all();
         }
 
-        $hasil = DB::transaction(function () use ($event, $user, $jumlah, $metode, $namaTim, $anggota) {
+        $hasil = DB::transaction(function () use ($event, $user, $jumlah, $metode, $namaTim, $anggota, $jenisId) {
             $event = Event::whereKey($event->id)->lockForUpdate()->first();
 
             $sudah = Registration::where('user_id', $user->id)
@@ -89,12 +101,31 @@ class RegistrationController extends Controller
                 return ['error' => 'Kuota tidak mencukupi.'];
             }
 
-            $total = $event->harga * $jumlah;
+            $harga = $event->harga;
+            $jenis = null;
+
+            if ($jenisId) {
+                $jenis = TicketType::where('event_id', $event->id)->whereKey($jenisId)->lockForUpdate()->first();
+
+                if (! $jenis) {
+                    return ['error' => 'Jenis tiket tidak ditemukan.'];
+                }
+
+                if ($jenis->kuota - $jenis->terjual < $jumlah) {
+                    return ['error' => "Tiket {$jenis->nama} sudah habis."];
+                }
+
+                $harga = $jenis->harga;
+            }
+
+            $total = $harga * $jumlah;
             $gratis = $total === 0;
 
             $registration = Registration::create([
                 'user_id' => $user->id,
                 'event_id' => $event->id,
+                'ticket_type_id' => $jenis?->id,
+                'nama_jenis' => $jenis?->nama,
                 'kode' => 'EVT-' . strtoupper(Str::random(8)),
                 'jumlah' => $jumlah,
                 'total_harga' => $total,
@@ -105,6 +136,7 @@ class RegistrationController extends Controller
             ]);
 
             $event->increment('kuota_terjual', $jumlah);
+            $jenis?->increment('terjual', $jumlah);
 
             return ['registration' => $registration];
         });
@@ -284,8 +316,18 @@ class RegistrationController extends Controller
             }
 
             $baris->update(['status' => 'dibatalkan']);
-            Event::whereKey($baris->event_id)->decrement('kuota_terjual', $baris->jumlah);
+            $this->kembalikanKuota($baris);
         });
+    }
+
+    // Kuota event dan kuota jenis tiketnya (kalau ada) dikembalikan saat pendaftaran batal.
+    private function kembalikanKuota(Registration $baris): void
+    {
+        Event::whereKey($baris->event_id)->decrement('kuota_terjual', $baris->jumlah);
+
+        if ($baris->ticket_type_id) {
+            TicketType::whereKey($baris->ticket_type_id)->decrement('terjual', $baris->jumlah);
+        }
     }
 
     // Cocokkan status pesanan QRIS dengan PayKita: paid -> lunas, expired/cancelled -> dibatalkan.
@@ -318,7 +360,7 @@ class RegistrationController extends Controller
                 $baris->update(['status' => 'lunas']);
             } elseif (in_array($statusOrder, ['expired', 'cancelled'], true)) {
                 $baris->update(['status' => 'dibatalkan']);
-                Event::whereKey($baris->event_id)->decrement('kuota_terjual', $baris->jumlah);
+                $this->kembalikanKuota($baris);
             }
         });
 

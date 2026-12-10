@@ -16,12 +16,12 @@ class PanitiaScanScreen extends StatefulWidget {
 }
 
 class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
-  static const _hijau = AppColors.successDark;
-  static const _hijauMuda = AppColors.successSoft;
-  static const _merah = AppColors.dangerDark;
-  static const _merahMuda = AppColors.dangerSoft;
-  static const _kuning = AppColors.warningDark;
-  static const _kuningMuda = AppColors.warningSoft;
+  static Color get _hijau => AppColors.successDark;
+  static Color get _hijauMuda => AppColors.successSoft;
+  static Color get _merah => AppColors.dangerDark;
+  static Color get _merahMuda => AppColors.dangerSoft;
+  static Color get _kuning => AppColors.warningDark;
+  static Color get _kuningMuda => AppColors.warningSoft;
 
   final MobileScannerController _controller = MobileScannerController();
 
@@ -99,25 +99,11 @@ class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
   }
 
   Future<void> _kodeManual() async {
-    final isi = TextEditingController();
+    // Controller dimiliki dialog sendiri supaya dibuang setelah dialog benar-benar tertutup.
     final kode = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Masukkan kode tiket'),
-        content: TextField(
-          controller: isi,
-          autofocus: true,
-          textCapitalization: TextCapitalization.characters,
-          decoration: const InputDecoration(hintText: 'EVT-XXXXXXXX'),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          TextButton(onPressed: () => Navigator.pop(ctx, isi.text), child: const Text('Cek')),
-        ],
-      ),
+      builder: (_) => const _DialogKodeManual(),
     );
-    isi.dispose();
 
     if (kode != null && kode.trim().isNotEmpty) _proses(kode.trim());
   }
@@ -153,13 +139,14 @@ class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
     final baris = <MapEntry<String, String>>[
       if (h?.nama != null) MapEntry('Nama', h!.nama!),
       if (h?.nim != null && h!.nim!.isNotEmpty) MapEntry('NIM', h.nim!),
+      if (h?.namaJenis != null) MapEntry('Jenis', h!.namaJenis!),
       if (h?.kode != null) MapEntry('Tiket', h!.kode!),
     ];
     final r = h?.jenis == JenisScan.berhasil ? h!.ringkasan : null;
 
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -231,7 +218,7 @@ class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
                           value: r.total == 0 ? 0 : r.hadir / r.total,
                           minHeight: 6,
                           backgroundColor: AppColors.infoSoft,
-                          valueColor: const AlwaysStoppedAnimation(AppColors.primaryBlue),
+                          valueColor: AlwaysStoppedAnimation(AppColors.primaryBlue),
                         ),
                       ),
                     ],
@@ -268,6 +255,8 @@ class _PanitiaScanScreenState extends State<PanitiaScanScreen> {
 
     return Scaffold(
       backgroundColor: Colors.black,
+      // Keyboard dari dialog kode manual tidak boleh mengubah ukuran area kamera.
+      resizeToAvoidBottomInset: false,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -440,12 +429,15 @@ class _DaftarHadirScreenState extends State<_DaftarHadirScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
+        // Warna teks dan tombol kembali dibuat eksplisit; bawaan tema berwarna putih sehingga tak terlihat di latar putih.
+        foregroundColor: AppColors.textDark,
+        iconTheme: IconThemeData(color: AppColors.textDark),
         elevation: 0,
         scrolledUnderElevation: 0,
         title: Text(
           'Sudah check-in (${_data.length})',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
         ),
       ),
       body: _memuat
@@ -455,13 +447,13 @@ class _DaftarHadirScreenState extends State<_DaftarHadirScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(_galat!, style: const TextStyle(color: AppColors.textMuted)),
+                      Text(_galat!, style: TextStyle(color: AppColors.textMuted)),
                       TextButton(onPressed: _muat, child: const Text('Coba lagi')),
                     ],
                   ),
                 )
               : _data.isEmpty
-                  ? const Center(child: Text('Belum ada peserta yang check-in', style: TextStyle(color: AppColors.textMuted)))
+                  ? Center(child: Text('Belum ada peserta yang check-in', style: TextStyle(color: AppColors.textMuted)))
                   : RefreshIndicator(
                       onRefresh: _muat,
                       child: ListView.separated(
@@ -472,28 +464,73 @@ class _DaftarHadirScreenState extends State<_DaftarHadirScreen> {
                           final p = _data[i];
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
                             child: Row(
                               children: [
-                                const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 20),
+                                Icon(Icons.check_circle_rounded, color: AppColors.success, size: 20),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(p.nama, style: AppText.subtitle),
-                                      if (p.nim != null && p.nim!.isNotEmpty)
-                                        Text(p.nim!, style: AppText.caption),
+                                      if ((p.nim != null && p.nim!.isNotEmpty) || p.namaJenis != null)
+                                        Text(
+                                          [
+                                            if (p.nim != null && p.nim!.isNotEmpty) p.nim!,
+                                            if (p.namaJenis != null) p.namaJenis!,
+                                          ].join(' • '),
+                                          style: AppText.caption,
+                                        ),
                                     ],
                                   ),
                                 ),
-                                Text(p.kode, style: const TextStyle(fontSize: 11, color: AppColors.textHint)),
+                                Text(p.kode, style: TextStyle(fontSize: 11, color: AppColors.textHint)),
                               ],
                             ),
                           );
                         },
                       ),
                     ),
+    );
+  }
+}
+
+// Dialog untuk mengetik kode tiket secara manual (cadangan kalau kamera tidak bisa memindai).
+class _DialogKodeManual extends StatefulWidget {
+  const _DialogKodeManual();
+
+  @override
+  State<_DialogKodeManual> createState() => _DialogKodeManualState();
+}
+
+class _DialogKodeManualState extends State<_DialogKodeManual> {
+  final TextEditingController _isi = TextEditingController();
+
+  @override
+  void dispose() {
+    _isi.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      title: const Text('Masukkan kode tiket'),
+      content: TextField(
+        controller: _isi,
+        autofocus: true,
+        textCapitalization: TextCapitalization.characters,
+        textInputAction: TextInputAction.done,
+        decoration: const InputDecoration(hintText: 'EVT-XXXXXXXX'),
+        onSubmitted: (v) => Navigator.pop(context, v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+        TextButton(onPressed: () => Navigator.pop(context, _isi.text), child: const Text('Cek')),
+      ],
     );
   }
 }

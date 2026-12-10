@@ -102,7 +102,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
     final pesan = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => _FormPanitia(eventId: id, namaEvent: _eventTerpilih?.judul ?? ''),
     );
@@ -131,7 +131,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
     final ya = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         title: const Text('Hapus panitia'),
         content: Text('Akun panitia ${p.nama} akan dihapus dan tidak bisa lagi memindai tiket. Lanjutkan?'),
@@ -139,7 +139,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: AppColors.danger)),
+            child: Text('Hapus', style: TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -191,7 +191,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Panitia',
                       style: AppText.pageTitle,
                     ),
@@ -225,7 +225,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -234,7 +234,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Pilih event',
                 style: AppText.sectionTitle,
               ),
@@ -248,7 +248,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(e.judul, style: const TextStyle(fontSize: 14)),
                         trailing: _eventId == e.id
-                            ? const Icon(Icons.check_rounded, color: AppColors.primaryBlue)
+                            ? Icon(Icons.check_rounded, color: AppColors.primaryBlue)
                             : null,
                         onTap: () {
                           Navigator.pop(ctx);
@@ -344,7 +344,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
     final inisial = p.nama.trim().isEmpty ? '?' : p.nama.trim().substring(0, 1).toUpperCase();
 
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -352,7 +352,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
@@ -365,7 +365,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
                 backgroundColor: AppColors.infoSoft,
                 child: Text(
                   inisial,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
                 ),
               ),
               const SizedBox(width: 12),
@@ -405,7 +405,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
   void _detail(PanitiaModel p) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -437,7 +437,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
                   Navigator.pop(ctx);
                   _kirimUlang(p);
                 }),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 8, bottom: 8),
                   child: Text(
                     'Panitia ini belum pernah login. Kirim ulang akan membuat password baru, dan password lama tidak berlaku.',
@@ -526,7 +526,7 @@ class _FormPanitiaState extends State<_FormPanitia> {
               children: [
                 const SheetHandle(),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'Tambah panitia',
                   style: AppText.sectionTitle,
                 ),
@@ -570,7 +570,7 @@ class _FormPanitiaState extends State<_FormPanitia> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(12)),
-                    child: Text(_galat!, style: const TextStyle(fontSize: 12, color: AppColors.dangerDark)),
+                    child: Text(_galat!, style: TextStyle(fontSize: 12, color: AppColors.dangerDark)),
                   ),
                 ],
                 const SizedBox(height: 16),

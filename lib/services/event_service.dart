@@ -53,6 +53,13 @@ class EventService {
     return Map<String, dynamic>.from(body['data']);
   }
 
+  // Admin membatalkan event yang sudah terbit. Hasilnya memuat 'data' (event) dan
+  // 'tiket_sudah_dibayar' (jumlah tiket berbayar yang dananya perlu diurus penyelenggara).
+  static Future<Map<String, dynamic>> cancel(int id, String alasan) async {
+    final body = await ApiClient.put('/events/$id/cancel', body: {'alasan': alasan});
+    return Map<String, dynamic>.from(body);
+  }
+
   static List<Map<String, dynamic>> _daftar(Map<String, dynamic> body) {
     return (body['data'] as List).map((e) => Map<String, dynamic>.from(e)).toList();
   }

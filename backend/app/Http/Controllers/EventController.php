@@ -3,9 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
+use App\Models\Registration;
 use App\Models\User;
+use App\Services\PayKitaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class EventController extends Controller
 {
@@ -74,14 +80,23 @@ class EventController extends Controller
 
         $data = $this->validated($request);
         $data['status'] = $this->statusBaru($user, null, $data['status'] ?? null);
+        $jenis = $this->ambilJenis($data);
 
-        $event = new Event($data);
-        $event->organizer_id = $user->id;
-        $event->save();
+        $event = DB::transaction(function () use ($data, $jenis, $user) {
+            $event = new Event($data);
+            $event->organizer_id = $user->id;
+            $event->save();
+
+            if ($jenis !== null) {
+                $this->sinkronJenis($event, $jenis);
+            }
+
+            return $event;
+        });
 
         return response()->json([
             'message' => 'Event berhasil dibuat.',
-            'data' => $event->load('organizer')->toApiArray(),
+            'data' => $event->refresh()->load('organizer')->toApiArray(),
         ], 201);
     }
 
@@ -100,11 +115,24 @@ class EventController extends Controller
             $data['alasan_penolakan'] = null;
         }
 
-        $event->forceFill($data)->save();
+        $jenis = $this->ambilJenis($data);
+
+        // Event yang sudah punya jenis tiket: harga dan kuota dihitung dari jenisnya, bukan dari kiriman biasa.
+        if ($jenis === null && $event->jenisTiket->isNotEmpty()) {
+            unset($data['harga'], $data['kuota']);
+        }
+
+        DB::transaction(function () use ($event, $data, $jenis) {
+            $event->forceFill($data)->save();
+
+            if ($jenis !== null) {
+                $this->sinkronJenis($event, $jenis);
+            }
+        });
 
         return response()->json([
             'message' => 'Event berhasil diperbarui.',
-            'data' => $event->load('organizer')->toApiArray(),
+            'data' => $event->refresh()->load('organizer')->toApiArray(),
         ]);
     }
 
@@ -185,6 +213,55 @@ class EventController extends Controller
         ]);
     }
 
+    // ADMIN: batalkan event yang sudah terbit, alasan wajib diisi.
+    // Event hilang dari daftar mahasiswa dan tidak bisa didaftar lagi. Pesanan yang belum dibayar
+    // ikut dibatalkan. Tiket yang sudah dibayar tidak diubah; pengembalian dana diurus penyelenggara.
+    public function cancel(Request $request, Event $event): JsonResponse
+    {
+        if (! $request->user()->is_admin) {
+            return $this->forbidden();
+        }
+
+        $data = $request->validate([
+            'alasan' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        if ($event->status !== 'published') {
+            return response()->json(['message' => 'Hanya event yang sudah terbit yang bisa dibatalkan.'], 422);
+        }
+
+        $menunggu = Registration::where('event_id', $event->id)->where('status', 'menunggu_pembayaran')->get();
+
+        // Pesanan QRIS yang belum dibayar dibatalkan di PayKita supaya tidak bisa dibayar lagi.
+        foreach ($menunggu as $baris) {
+            if ($baris->metode === 'qris' && $baris->paykita_order_id) {
+                try {
+                    app(PayKitaService::class)->batalkanOrder($baris->paykita_order_id);
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            }
+        }
+
+        DB::transaction(function () use ($event, $data, $menunggu) {
+            $event->forceFill([
+                'status' => 'cancelled',
+                'alasan_pembatalan' => $data['alasan'],
+                'dibatalkan_at' => now(),
+            ])->save();
+
+            Registration::whereIn('id', $menunggu->pluck('id'))->update(['status' => 'dibatalkan']);
+        });
+
+        $sudahBayar = Registration::where('event_id', $event->id)->whereIn('status', ['lunas', 'hadir'])->count();
+
+        return response()->json([
+            'message' => 'Event dibatalkan.',
+            'tiket_sudah_dibayar' => $sudahBayar,
+            'data' => $event->load('organizer')->toApiArray(),
+        ]);
+    }
+
     // Penyelenggara tidak boleh menerbitkan sendiri: event baru selalu menunggu admin.
     // Event yang sudah tayang tetap tayang saat diedit. Admin bebas menentukan status.
     private function statusBaru(User $user, ?Event $event, ?string $diminta): string
@@ -219,13 +296,25 @@ class EventController extends Controller
             'alamat' => ['nullable', 'string', 'max:255'],
             'narahubung' => ['nullable', 'string', 'max:100'],
             'narahubung_telepon' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
-            'harga' => ['required', 'integer', 'min:0'],
-            'kuota' => ['required', 'integer', 'min:1'],
+            // Harga dan kuota boleh dikosongkan kalau event memakai jenis tiket (dihitung dari jenisnya).
+            'harga' => ['required_without:jenis_tiket', 'nullable', 'integer', 'min:0'],
+            'kuota' => ['required_without:jenis_tiket', 'nullable', 'integer', 'min:1'],
             'status' => ['sometimes', 'in:draft,pending,published,rejected,cancelled'],
             'tipe' => ['nullable', 'in:tiket,daftar,tim'],
             'min_anggota' => ['nullable', 'required_if:tipe,tim', 'integer', 'min:1', 'max:50'],
             'max_anggota' => ['nullable', 'required_if:tipe,tim', 'integer', 'min:1', 'max:50', 'gte:min_anggota'],
+            'jenis_tiket' => ['sometimes', 'array', 'max:6'],
+            'jenis_tiket.*.id' => ['nullable', 'integer'],
+            'jenis_tiket.*.nama' => ['required', 'string', 'min:2', 'max:40', 'distinct:ignore_case'],
+            'jenis_tiket.*.harga' => ['required', 'integer', 'min:0', 'max:100000000'],
+            'jenis_tiket.*.kuota' => ['required', 'integer', 'min:1', 'max:100000'],
+            'jenis_tiket.*.keterangan' => ['nullable', 'string', 'max:150'],
         ], [
+            'jenis_tiket.max' => 'Jenis tiket maksimal 6 per event.',
+            'jenis_tiket.*.nama.required' => 'Nama jenis tiket tidak boleh kosong.',
+            'jenis_tiket.*.nama.distinct' => 'Nama jenis tiket tidak boleh sama.',
+            'jenis_tiket.*.harga.required' => 'Harga jenis tiket wajib diisi.',
+            'jenis_tiket.*.kuota.required' => 'Kuota jenis tiket wajib diisi.',
             'min_anggota.required_if' => 'Isi jumlah anggota minimal untuk event tim.',
             'max_anggota.required_if' => 'Isi jumlah anggota maksimal untuk event tim.',
             'max_anggota.gte' => 'Anggota maksimal tidak boleh lebih kecil dari minimal.',
@@ -238,6 +327,104 @@ class EventController extends Controller
         }
 
         return $data;
+    }
+
+    // Memisahkan daftar jenis tiket dari data event. Hasil null berarti jenis tiket tidak diubah.
+    // Kalau ada jenis tiket, harga event = harga termurah dan kuota event = jumlah kuota semua jenis.
+    private function ambilJenis(array &$data): ?array
+    {
+        if (! array_key_exists('jenis_tiket', $data)) {
+            return null;
+        }
+
+        $jenis = array_values(Arr::pull($data, 'jenis_tiket') ?? []);
+
+        if ($jenis !== [] && ($data['tipe'] ?? null) !== 'tiket') {
+            throw ValidationException::withMessages([
+                'jenis_tiket' => 'Jenis tiket hanya untuk event bertipe tiket.',
+            ]);
+        }
+
+        if ($jenis !== []) {
+            $data['harga'] = (int) collect($jenis)->min('harga');
+            $data['kuota'] = (int) collect($jenis)->sum('kuota');
+        }
+
+        return $jenis;
+    }
+
+    // Menyamakan jenis tiket di database dengan daftar kiriman penyelenggara:
+    // yang punya id diperbarui, yang tidak punya id dibuat, yang tidak dikirim lagi dihapus.
+    // Jenis yang sudah terjual tidak boleh dihapus, dan kuotanya tidak boleh di bawah jumlah terjual.
+    private function sinkronJenis(Event $event, array $jenis): void
+    {
+        $ada = $event->jenisTiket()->lockForUpdate()->get()->keyBy('id');
+
+        // Event yang sudah punya pendaftar tanpa jenis tiket tidak bisa dialihkan ke jenis tiket,
+        // karena jumlah terjual per jenisnya tidak bisa dihitung.
+        if ($ada->isEmpty() && $jenis !== []) {
+            $lama = Registration::where('event_id', $event->id)
+                ->whereIn('status', Registration::AKTIF)
+                ->exists();
+
+            if ($lama) {
+                throw ValidationException::withMessages([
+                    'jenis_tiket' => 'Event ini sudah punya pendaftar, jadi jenis tiket tidak bisa ditambahkan.',
+                ]);
+            }
+        }
+
+        // Jenis yang tidak dikirim lagi dihapus lebih dulu, supaya namanya bisa dipakai jenis baru.
+        $dikirim = collect($jenis)->pluck('id')->filter()->map(fn ($id) => (int) $id)->all();
+
+        foreach ($ada as $id => $baris) {
+            if (in_array($id, $dikirim, true)) {
+                continue;
+            }
+
+            if ($baris->terjual > 0) {
+                throw ValidationException::withMessages([
+                    'jenis_tiket' => "Jenis tiket {$baris->nama} sudah punya pendaftar dan tidak bisa dihapus.",
+                ]);
+            }
+
+            $baris->delete();
+        }
+
+        foreach ($jenis as $urutan => $j) {
+            $baris = isset($j['id']) ? $ada->get($j['id']) : null;
+
+            if (isset($j['id']) && ! $baris) {
+                throw ValidationException::withMessages(['jenis_tiket' => 'Jenis tiket tidak ditemukan.']);
+            }
+
+            $isi = [
+                'nama' => trim($j['nama']),
+                'harga' => (int) $j['harga'],
+                'kuota' => (int) $j['kuota'],
+                'keterangan' => isset($j['keterangan']) && trim($j['keterangan']) !== '' ? trim($j['keterangan']) : null,
+                'urutan' => $urutan,
+            ];
+
+            if ($baris) {
+                if ($isi['kuota'] < $baris->terjual) {
+                    throw ValidationException::withMessages([
+                        'jenis_tiket' => "Kuota {$baris->nama} tidak boleh di bawah jumlah yang sudah terdaftar ({$baris->terjual}).",
+                    ]);
+                }
+
+                $baris->update($isi);
+            } else {
+                $event->jenisTiket()->create($isi + ['terjual' => 0]);
+            }
+        }
+
+        // Jumlah terjual di event mengikuti jumlah terjual semua jenis.
+        if ($jenis !== []) {
+            $event->forceFill([
+                'kuota_terjual' => (int) $event->jenisTiket()->sum('terjual'),
+            ])->save();
+        }
     }
 
     private function canManage(User $user): bool

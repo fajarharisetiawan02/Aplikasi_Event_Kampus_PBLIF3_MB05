@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../utils/app_colors.dart';
+import 'bantuan_screen.dart';
 import 'change_password_screen.dart';
+import 'tentang_screen.dart';
 import 'edit_profile_screen.dart';
 import '../auth/login_screen.dart';
 import '../organizer/organizer_main_screen.dart';
 import 'ajukan_penyelenggara_screen.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/pilih_tema.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -133,7 +136,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
 
-    passwordController.dispose();
+    // Tunggu animasi tutup dialog selesai sebelum controller dibuang.
+    Future.delayed(const Duration(milliseconds: 500), passwordController.dispose);
   }
 
   @override
@@ -155,11 +159,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _topBar(),
           const SizedBox(height: 18),
           _profileCard(user),
-          const SizedBox(height: 14),
-          _organizerCard(user),
+          const SizedBox(height: 22),
+          _sectionLabel('Tampilan'),
+          _card([
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: const PilihTema(),
+            ),
+          ]),
           const SizedBox(height: 22),
           _sectionLabel('Akun'),
           _card([
+            _organizerCard(user),
+            _divider(),
             _menuTile(
               icon: Icons.edit_outlined,
               title: 'Edit Profil',
@@ -177,6 +189,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               title: 'Keluar',
               showArrow: false,
               onTap: _logout,
+            ),
+          ]),
+          const SizedBox(height: 22),
+          _sectionLabel('Informasi'),
+          _card([
+            _menuTile(
+              icon: Icons.help_outline_rounded,
+              title: 'Bantuan',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const BantuanScreen()),
+              ),
+            ),
+            _divider(),
+            _menuTile(
+              icon: Icons.info_outline_rounded,
+              title: 'Tentang Aplikasi',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const TentangAplikasiScreen()),
+              ),
             ),
           ]),
           const SizedBox(height: 22),
@@ -198,7 +231,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // =========================
 
   Widget _topBar() {
-    return const Text(
+    return Text(
       'Profil',
       style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.textDark),
     );
@@ -249,7 +282,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   [_roleTitle(user), if (nim != null) 'NIM $nim'].join(' • '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: AppColors.primaryBlue, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: 12, color: AppColors.primaryBlue, fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -304,36 +337,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       onTap = _bukaForm;
     }
 
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _cardDecoration(),
-          child: Row(
-            children: [
-              _iconBubble(Icons.storefront_outlined, warna),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      judul,
-                      style: AppText.subtitle,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(isi, style: const TextStyle(fontSize: 11, color: AppColors.textHint, height: 1.4)),
-                  ],
-                ),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            _iconBubble(Icons.storefront_outlined, warna),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(judul, style: AppText.subtitle),
+                  const SizedBox(height: 2),
+                  Text(isi, style: TextStyle(fontSize: 11, color: AppColors.textHint, height: 1.4)),
+                ],
               ),
-              ?lencana,
-              if (onTap != null) const Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
-            ],
-          ),
+            ),
+            ?lencana,
+            if (onTap != null) Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
+          ],
         ),
       ),
     );
@@ -353,7 +377,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
       boxShadow: [
         BoxShadow(
@@ -384,7 +408,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _divider() {
-    return const Divider(height: 1, indent: 70, endIndent: 16, color: AppColors.surfaceMuted);
+    return Divider(height: 1, indent: 70, endIndent: 16, color: AppColors.surfaceMuted);
   }
 
   Widget _iconBubble(IconData icon, Color color) {
@@ -424,7 +448,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
-            if (showArrow) const Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
+            if (showArrow) Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
           ],
         ),
       ),

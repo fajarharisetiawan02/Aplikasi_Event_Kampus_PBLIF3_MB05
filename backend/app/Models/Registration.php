@@ -10,7 +10,7 @@ class Registration extends Model
     public const AKTIF = ['menunggu_pembayaran', 'lunas', 'hadir'];
 
     protected $fillable = [
-        'user_id', 'event_id', 'kode', 'jumlah', 'total_harga', 'metode', 'status',
+        'user_id', 'event_id', 'ticket_type_id', 'kode', 'nama_jenis', 'jumlah', 'total_harga', 'metode', 'status',
         'paykita_order_id', 'pay_amount', 'qris', 'checkout_url', 'expires_at',
         'nama_tim', 'anggota',
     ];
@@ -34,6 +34,11 @@ class Registration extends Model
         return $this->belongsTo(Event::class);
     }
 
+    public function ticketType(): BelongsTo
+    {
+        return $this->belongsTo(TicketType::class);
+    }
+
     public function isAktif(): bool
     {
         return in_array($this->status, self::AKTIF, true);
@@ -50,6 +55,11 @@ class Registration extends Model
             'status' => $this->status,
             'dibuat' => $this->created_at?->toIso8601String(),
         ];
+
+        // Nama jenis tiket (Reguler, VIP, ...). Tidak ada untuk event tanpa jenis tiket.
+        if ($this->nama_jenis !== null) {
+            $data['jenis'] = $this->nama_jenis;
+        }
 
         if ($this->nama_tim !== null) {
             $data['nama_tim'] = $this->nama_tim;

@@ -95,11 +95,11 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     return Scaffold(
       body: Container(
         width: double.infinity,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.white, AppColors.background, AppColors.infoSoft],
+            colors: AppColors.gradasiLatar.reversed.toList(),
           ),
         ),
         child: Center(
@@ -121,7 +121,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                 opacity: _tagline,
                 child: SlideTransition(
                   position: Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(_tagline),
-                  child: const Text(
+                  child: Text(
                     'Temukan & Kelola Event Kampusmu',
                     style: TextStyle(fontSize: 14, color: AppColors.textMuted, letterSpacing: 0.2),
                   ),

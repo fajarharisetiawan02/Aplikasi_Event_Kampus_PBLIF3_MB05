@@ -28,6 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Dipakai sekali: membuka Jelajah dengan keyboard langsung aktif di kolom cari.
   bool _fokusCari = false;
+  String? _kategoriAwal;
 
   final List<Map<String, dynamic>> categories = eventCategoryItems;
 
@@ -100,10 +101,12 @@ class _HomeScreenState extends State<HomeScreen> {
     // Daftar halaman sesuai urutan bottom navigation.
     final fokusCari = _fokusCari;
     _fokusCari = false;
+    final kategoriAwal = _kategoriAwal;
+    _kategoriAwal = null;
 
     final List<Widget> pages = [
       _buildHomeContent(), // index 0: Beranda
-      ExploreScreen(fokusCari: fokusCari), // index 1: Jelajah
+      ExploreScreen(fokusCari: fokusCari, kategoriAwal: kategoriAwal), // index 1: Jelajah
       const TicketScreen(), // index 2: Tiket
       const ProfileScreen(), // index 3: Profil
     ];
@@ -135,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
               color: AppColors.iconSoft,
             ),
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: AppColors.textMuted)),
+            Text(_error!, style: TextStyle(color: AppColors.textMuted)),
             const SizedBox(height: 12),
             ElevatedButton(
               onPressed: () {
@@ -187,7 +190,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       itemCount: categories.length,
                       separatorBuilder: (_, _) => const SizedBox(width: 12),
                       itemBuilder: (context, index) {
-                        return _categoryItem(categories[index]);
+                        final kategori = categories[index];
+                        return _categoryItem(
+                          kategori,
+                          onTap: () => setState(() {
+                            _kategoriAwal = kategori['name'] as String;
+                            _selectedIndex = 1;
+                          }),
+                        );
                       },
                     ),
                   ),
@@ -276,7 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // HEADER BERANDA
   // =========================
 
-  static const Color _warnaGratis = AppColors.success;
+  static Color get _warnaGratis => AppColors.success;
 
   Widget _header() {
     final nama = (widget.userName ?? '').trim();
@@ -289,7 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
         20,
         22,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -310,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 height: 46,
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: ClipRRect(
@@ -371,10 +381,10 @@ class _HomeScreenState extends State<HomeScreen> {
               height: 48,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(Icons.search_rounded, color: AppColors.textHint),
                   SizedBox(width: 10),
@@ -397,12 +407,12 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.95),
+        color: AppColors.surface.withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.bold,
           color: AppColors.primaryBlue,
@@ -422,12 +432,12 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Icon(Icons.event_busy_outlined, size: 56, color: AppColors.iconSoft),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Belum ada event',
             style: AppText.sectionTitle,
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Event yang sudah disetujui akan muncul di sini.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textMuted),
@@ -457,7 +467,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: onTap,
           child: Text(
             action,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: AppColors.primaryBlue,
@@ -472,15 +482,19 @@ class _HomeScreenState extends State<HomeScreen> {
   // CATEGORY
   // =========================
 
-  Widget _categoryItem(Map<String, dynamic> category) {
-    return Container(
-      width: 82,
-      decoration: BoxDecoration(
-        color: Colors.white,
+  Widget _categoryItem(Map<String, dynamic> category, {required VoidCallback onTap}) {
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.divider),
+        side: BorderSide(color: AppColors.divider),
       ),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 82,
+          child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
@@ -499,13 +513,15 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 7),
           Text(
             category['name'],
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF334155),
+              color: AppColors.textBody,
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }
@@ -520,7 +536,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       width: 290,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -538,6 +554,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               EventImage(
                 url: event.bannerUrl,
+                kategori: event.kategori,
                 height: 155,
                 width: double.infinity,
               ),
@@ -587,7 +604,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.calendar_today_outlined,
                       size: 14,
                       color: AppColors.primaryBlue,
@@ -604,7 +621,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.location_on_outlined,
                       size: 14,
                       color: AppColors.primaryBlue,
@@ -616,7 +633,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const Spacer(),
                     Text(
-                      event.hargaLabel,
+                      event.hargaRingkas,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -645,7 +662,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       height: 105,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -662,7 +679,8 @@ class _HomeScreenState extends State<HomeScreen> {
               topLeft: Radius.circular(16),
               bottomLeft: Radius.circular(16),
             ),
-            child: EventImage(url: event.bannerUrl, width: 105, height: 105),
+            child: EventImage(url: event.bannerUrl,
+                kategori: event.kategori, width: 105, height: 105),
           ),
           Expanded(
             child: Padding(
@@ -683,21 +701,41 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: AppText.tiny,
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    event.hargaLabel,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: isGratis
-                          ? _warnaGratis
-                          : AppColors.primaryBlue,
-                    ),
+                  Row(
+                    children: [
+                      Text(
+                        event.hargaRingkas,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: isGratis
+                              ? _warnaGratis
+                              : AppColors.primaryBlue,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceMuted,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          event.isTiket ? 'Tiket' : (event.isTim ? 'Tim' : 'Daftar'),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(right: 12),
             child: Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
           ),

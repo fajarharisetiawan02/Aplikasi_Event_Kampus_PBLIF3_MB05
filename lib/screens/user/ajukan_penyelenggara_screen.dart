@@ -96,7 +96,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
         children: [
           Icon(ikon, size: 16, color: AppColors.primaryBlue),
           const SizedBox(width: 8),
-          Expanded(child: Text(teks, style: const TextStyle(fontSize: 12, color: AppColors.textBody, height: 1.4))),
+          Expanded(child: Text(teks, style: TextStyle(fontSize: 12, color: AppColors.textBody, height: 1.4))),
         ],
       ),
     );
@@ -109,7 +109,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textDark,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -123,12 +123,12 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Ajukan akunmu',
                   style: AppText.pageTitle,
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Admin akan memeriksa pengajuanmu sebelum kamu bisa membuat event.',
                   style: AppText.caption,
                 ),
@@ -136,7 +136,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
                   child: Row(
                     children: [
                       CircleAvatar(
@@ -144,7 +144,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                         backgroundColor: AppColors.infoSoft,
                         child: Text(
                           (user?.nama.isNotEmpty ?? false) ? user!.nama[0].toUpperCase() : '?',
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
+                          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -188,7 +188,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surface,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: AppColors.divider),
                     ),
@@ -227,7 +227,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: const Color(0xFFF1F6FE), borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: AppColors.infoSoft, borderRadius: BorderRadius.circular(16)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -243,7 +243,7 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(12)),
-                    child: Text(_galat!, style: const TextStyle(fontSize: 12, color: AppColors.dangerDark)),
+                    child: Text(_galat!, style: TextStyle(fontSize: 12, color: AppColors.dangerDark)),
                   ),
                 ],
                 const SizedBox(height: 20),
