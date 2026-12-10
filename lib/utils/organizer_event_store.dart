@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/event_model.dart' show JenisTiket, bacaJenisTiket;
 import '../services/event_service.dart';
 
 // Data event penyelenggara, diambil dari API (database).
@@ -27,6 +28,8 @@ class OrganizerEvent {
   final int terjual;
   final StatusEvent status;
   final String? alasanPenolakan;
+  final String? alasanPembatalan; // diisi admin saat membatalkan event yang sudah terbit
+  final List<JenisTiket> jenisTiket; // kosong = satu harga dan satu kuota
 
   const OrganizerEvent({
     required this.id,
@@ -48,6 +51,8 @@ class OrganizerEvent {
     this.minAnggota,
     this.maxAnggota,
     this.alasanPenolakan,
+    this.alasanPembatalan,
+    this.jenisTiket = const [],
   });
 
   bool get gratis => harga == 0;
@@ -91,6 +96,8 @@ class OrganizerEvent {
       terjual: j['kuota_terjual'] ?? 0,
       status: status,
       alasanPenolakan: j['alasan_penolakan'] as String?,
+      alasanPembatalan: j['alasan_pembatalan'] as String?,
+      jenisTiket: bacaJenisTiket(j['jenis_tiket']),
     );
   }
 
@@ -111,6 +118,8 @@ class OrganizerEvent {
       'harga': harga,
       'kuota': kuota,
       'tipe': tipe,
+      // Selalu dikirim: daftar kosong berarti event memakai satu harga dan satu kuota.
+      'jenis_tiket': tipe == 'tiket' ? jenisTiket.map((j) => j.toApi()).toList() : <Map<String, dynamic>>[],
       'min_anggota': tipe == 'tim' ? minAnggota : null,
       'max_anggota': tipe == 'tim' ? maxAnggota : null,
       'status': status == StatusEvent.draft ? 'draft' : 'pending',
@@ -133,6 +142,7 @@ class OrganizerEvent {
     int? harga,
     int? kuota,
     StatusEvent? status,
+    List<JenisTiket>? jenisTiket,
   }) {
     return OrganizerEvent(
       id: id,
@@ -154,6 +164,8 @@ class OrganizerEvent {
       terjual: terjual,
       status: status ?? this.status,
       alasanPenolakan: alasanPenolakan,
+      alasanPembatalan: alasanPembatalan,
+      jenisTiket: jenisTiket ?? this.jenisTiket,
     );
   }
 }

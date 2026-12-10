@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../models/event_model.dart';
 import '../../models/peserta_model.dart';
@@ -29,19 +30,33 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
   String? _error;
   bool _sibuk = false;
 
+  // Data diperbarui otomatis tiap beberapa detik, jadi scan kehadiran langsung terlihat.
+  static const _jedaSegar = Duration(seconds: 5);
+  Timer? _timer;
+  bool _sedangMuat = false;
+
   @override
   void initState() {
     super.initState();
     permintaanFilterPeserta.addListener(_onPermintaanFilter);
     _muat();
+    _timer = Timer.periodic(_jedaSegar, (_) {
+      if (mounted && !_sibuk) _muat(diam: true);
+    });
   }
 
   // Ambil event milik penyelenggara, lalu peserta tiap event.
-  Future<void> _muat() async {
-    setState(() {
-      _loading = _semua.isEmpty;
-      _error = null;
-    });
+  // diam = pembaruan otomatis di latar: tanpa indikator memuat dan galat diabaikan.
+  Future<void> _muat({bool diam = false}) async {
+    if (_sedangMuat) return;
+    _sedangMuat = true;
+
+    if (!diam) {
+      setState(() {
+        _loading = _semua.isEmpty;
+        _error = null;
+      });
+    }
     try {
       final events = await PesertaService.eventSaya();
       final hasil = await Future.wait(events.map((e) => PesertaService.daftar(e.id)));
@@ -53,11 +68,16 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
         _loading = false;
       });
     } on AuthException catch (e) {
-      if (!mounted) return;
+      if (!mounted || diam) return;
       setState(() {
         _error = e.message;
         _loading = false;
       });
+    } catch (_) {
+      if (!mounted || diam) return;
+      setState(() => _loading = false);
+    } finally {
+      _sedangMuat = false;
     }
   }
 
@@ -70,6 +90,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
 
   @override
   void dispose() {
+    _timer?.cancel();
     permintaanFilterPeserta.removeListener(_onPermintaanFilter);
     _searchController.dispose();
     super.dispose();
@@ -99,7 +120,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
       case StatusPeserta.lunas:
         return AppColors.successDark;
       case StatusPeserta.hadir:
-        return const Color(0xFF0C447C);
+        return AppColors.primaryBlue;
       case StatusPeserta.batal:
         return AppColors.textMuted;
     }
@@ -131,12 +152,22 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
     final keyword = _searchController.text.trim().toLowerCase();
     final dalamEvent = _semua.where((p) => _event == null || p.eventId == _event).toList();
 
-    final tampil = dalamEvent.where((p) {
+    final cocok = dalamEvent.where((p) {
       if (_status != null && p.status != _status) return false;
       return keyword.isEmpty ||
           p.nama.toLowerCase().contains(keyword) ||
-          p.nim.toLowerCase().contains(keyword);
+          p.nim.toLowerCase().contains(keyword) ||
+          p.email.toLowerCase().contains(keyword);
     }).toList();
+
+    // Peserta yang dibatalkan ditaruh paling bawah; urutan lainnya tetap.
+    final tampil = [
+      ...cocok.where((p) => p.status != StatusPeserta.batal),
+      ...cocok.where((p) => p.status == StatusPeserta.batal),
+    ];
+
+    // Yang dibatalkan tidak dihitung sebagai peserta.
+    final jumlahAktif = dalamEvent.where((p) => p.status != StatusPeserta.batal).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,17 +177,17 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Peserta',
                 style: AppText.pageTitle,
               ),
               const SizedBox(height: 2),
               Text(
-                '${dalamEvent.length} peserta',
+                '$jumlahAktif peserta',
                 style: AppText.caption,
               ),
               const SizedBox(height: 14),
-              AppSearchField(controller: _searchController, hint: 'Cari nama atau NIM', onChanged: (_) => setState(() {})),
+              AppSearchField(controller: _searchController, hint: 'Cari nama, NIM, atau email', onChanged: (_) => setState(() {})),
               const SizedBox(height: 10),
               SelectorBox(label: _event == null ? 'Semua event' : _judulEvent(_event!), onTap: _pilihEvent),
               const SizedBox(height: 10),
@@ -203,7 +234,11 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
               itemCount: tampil.length,
               itemBuilder: (context, i) => Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: _kartu(tampil[i]),
+                // Baris yang dibatalkan dibuat pudar supaya peserta aktif lebih menonjol.
+                child: Opacity(
+                  opacity: tampil[i].status == StatusPeserta.batal ? 0.6 : 1,
+                  child: _kartu(tampil[i]),
+                ),
               ),
             ),
     );
@@ -214,7 +249,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -223,7 +258,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Pilih event',
                 style: AppText.sectionTitle,
               ),
@@ -233,7 +268,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                   contentPadding: EdgeInsets.zero,
                   title: Text(e?.judul ?? 'Semua event', style: const TextStyle(fontSize: 14)),
                   trailing: _event == e?.id
-                      ? const Icon(Icons.check_rounded, color: AppColors.primaryBlue)
+                      ? Icon(Icons.check_rounded, color: AppColors.primaryBlue)
                       : null,
                   onTap: () {
                     Navigator.pop(ctx);
@@ -276,7 +311,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
     final belumBayar = p.status == StatusPeserta.menunggu && p.totalHarga > 0;
 
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -284,7 +319,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
@@ -297,7 +332,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                 backgroundColor: AppColors.infoSoft,
                 child: Text(
                   p.nama.isEmpty ? '?' : p.nama.substring(0, 1).toUpperCase(),
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
                 ),
               ),
               const SizedBox(width: 12),
@@ -313,7 +348,12 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${p.nim.isEmpty ? '-' : p.nim} · ${_judulEvent(p.eventId)}',
+                      // NIM kalau ada, kalau kosong email; yang kosong tidak ditampilkan.
+                      [
+                        if (p.jenis != null) p.jenis!,
+                        if (p.nim.isNotEmpty) p.nim else if (p.email.isNotEmpty) p.email,
+                        _judulEvent(p.eventId),
+                      ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.tiny,
@@ -330,7 +370,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                     const SizedBox(height: 4),
                     Text(
                       formatRupiah(p.totalHarga),
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.accentOrange),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.accentOrange),
                     ),
                   ],
                 ],
@@ -374,7 +414,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tidak')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Batalkan', style: TextStyle(color: AppColors.danger)),
+            child: Text('Batalkan', style: TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -397,7 +437,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
         return SafeArea(
@@ -424,6 +464,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                 InfoRow(label: 'NIM', value: p.nim.isEmpty ? '-' : p.nim),
                 InfoRow(label: 'Event', value: _judulEvent(p.eventId)),
                 InfoRow(label: 'Kode', value: p.kode),
+                if (p.jenis != null) InfoRow(label: 'Jenis', value: p.jenis!),
                 InfoRow(label: 'Tiket', value: '${p.jumlah} tiket · ${formatRupiah(p.totalHarga)}'),
                 InfoRow(label: 'Bayar', value: _labelMetode(p.metode)),
                 if (p.namaTim != null) InfoRow(label: 'Tim', value: p.namaTim!),
@@ -451,14 +492,14 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                       },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.danger,
-                        side: const BorderSide(color: AppColors.danger),
+                        side: BorderSide(color: AppColors.danger),
                         minimumSize: const Size.fromHeight(46),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       child: const Text('Batalkan tiket', style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
                   ),
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text(
                       'Gunakan aksi manual hanya jika QR peserta tidak bisa di-scan.',

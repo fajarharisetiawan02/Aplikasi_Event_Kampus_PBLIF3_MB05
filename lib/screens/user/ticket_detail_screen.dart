@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../models/ticket_model.dart';
 import '../../services/auth_service.dart';
@@ -20,6 +22,77 @@ class TicketDetailScreen extends StatefulWidget {
 class _TicketDetailScreenState extends State<TicketDetailScreen> {
   late TicketModel _ticket = widget.ticket;
   bool _cancelling = false;
+
+  // Selama tiket aktif, statusnya dicek tiap beberapa detik. Begitu panitia memindai QR,
+  // tiket berubah menjadi "digunakan" dan peserta langsung diberi tahu tanpa refresh.
+  static const _jedaCek = Duration(seconds: 3);
+  Timer? _timer;
+  bool _mengecek = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(_jedaCek, (_) => _cekStatus());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _cekStatus() async {
+    if (_mengecek || _ticket.status != TicketStatus.aktif) return;
+    _mengecek = true;
+    try {
+      final baru = await TicketService.status(_ticket.registrationId);
+      if (!mounted || baru.status == _ticket.status) return;
+      setState(() => _ticket = baru);
+      if (baru.status == TicketStatus.digunakan) _tampilkanHadir();
+    } catch (_) {
+      // Pengecekan di latar: kalau gagal, coba lagi pada putaran berikutnya.
+    } finally {
+      _mengecek = false;
+    }
+  }
+
+  void _tampilkanHadir() {
+    HapticFeedback.mediumImpact();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_circle_rounded, size: 64, color: AppColors.success),
+            const SizedBox(height: 16),
+            Text(
+              'Kehadiran tercatat',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textDark),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Kamu sudah check-in di ${_ticket.eventTitle}. Selamat menikmati acara!',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
+            ),
+          ],
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Oke'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Color get _statusColor {
     switch (_ticket.status) {
@@ -54,7 +127,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     final yakin = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Batalkan Pendaftaran'),
@@ -105,7 +178,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
           children: [
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6)),
@@ -114,7 +187,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  EventImage(url: ticket.eventImage, height: 150, width: double.infinity),
+                  EventImage(url: ticket.eventImage, kategori: ticket.eventKategori, height: 150, width: double.infinity),
                   Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(
@@ -180,7 +253,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                         const SizedBox(height: 14),
                         Text(
                           ticket.id,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 1, color: AppColors.textDark),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 1, color: AppColors.textDark),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -197,6 +270,10 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                         const SizedBox(height: 12),
                         _infoRow(Icons.location_on_outlined, 'Lokasi', ticket.eventLocation),
                         const SizedBox(height: 12),
+                        if (ticket.jenis != null) ...[
+                          _infoRow(Icons.sell_outlined, 'Jenis Tiket', ticket.jenis!),
+                          const SizedBox(height: 12),
+                        ],
                         if (ticket.isTim) ...[
                           _infoRow(Icons.groups_2_outlined, 'Nama Tim', ticket.namaTim ?? '-'),
                           const SizedBox(height: 12),
@@ -240,7 +317,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.danger),
+                    side: BorderSide(color: AppColors.danger),
                   ),
                   onPressed: _cancelling ? null : _cancel,
                   child: _cancelling
@@ -268,7 +345,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       case TicketStatus.kadaluarsa:
         return 'Acara sudah lewat';
       case TicketStatus.dibatalkan:
-        return 'Pendaftaran ini sudah dibatalkan';
+        return ticket.eventDibatalkan
+            ? 'Event ini dibatalkan oleh admin${(ticket.alasanBatal ?? '').trim().isEmpty ? '' : ': ${ticket.alasanBatal!.trim()}'}. Hubungi penyelenggara untuk pengembalian dana.'
+            : 'Pendaftaran ini sudah dibatalkan';
     }
   }
 
@@ -287,7 +366,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
         children: [
           Text(
             'Anggota (${ticket.anggota.length})',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < ticket.anggota.length; i++)
@@ -327,7 +406,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       ),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primaryBlue),
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primaryBlue),
       ),
     );
   }

@@ -68,6 +68,7 @@ class HasilScan {
   final String? nama;
   final String? nim;
   final String? kode;
+  final String? namaJenis; // jenis tiket (Reguler, VIP, ...), kosong kalau event tanpa jenis tiket
   final PanitiaRingkasan? ringkasan;
 
   HasilScan({
@@ -76,6 +77,7 @@ class HasilScan {
     this.nama,
     this.nim,
     this.kode,
+    this.namaJenis,
     this.ringkasan,
   });
 
@@ -97,6 +99,7 @@ class HasilScan {
       nama: peserta is Map ? peserta['nama'] : null,
       nim: peserta is Map ? peserta['nim'] : null,
       kode: data is Map ? data['kode'] : null,
+      namaJenis: data is Map ? data['jenis'] as String? : null,
       ringkasan: ringkasan is Map ? PanitiaRingkasan.fromJson(Map<String, dynamic>.from(ringkasan)) : null,
     );
   }
@@ -107,8 +110,9 @@ class PesertaHadir {
   final String nama;
   final String? nim;
   final String kode;
+  final String? namaJenis;
 
-  PesertaHadir({required this.nama, required this.nim, required this.kode});
+  PesertaHadir({required this.nama, required this.nim, required this.kode, this.namaJenis});
 
   factory PesertaHadir.fromJson(Map<String, dynamic> json) {
     final peserta = json['peserta'];
@@ -116,6 +120,7 @@ class PesertaHadir {
       nama: peserta is Map ? (peserta['nama'] ?? '') : '',
       nim: peserta is Map ? peserta['nim'] : null,
       kode: json['kode'] ?? '',
+      namaJenis: json['jenis'] as String?,
     );
   }
 }

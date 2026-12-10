@@ -30,6 +30,7 @@ class PesertaModel {
   final String metode; // cash, qris, gratis
   final String statusServer; // menunggu_pembayaran, lunas, hadir, dibatalkan
   final String? namaTim;
+  final String? jenis; // nama jenis tiket (Reguler, VIP, ...), kosong kalau event tanpa jenis tiket
 
   const PesertaModel({
     required this.id,
@@ -44,6 +45,7 @@ class PesertaModel {
     required this.metode,
     required this.statusServer,
     required this.namaTim,
+    this.jenis,
   });
 
   // Respons peserta dari server tidak memuat id event, jadi diisi dari event yang diminta.
@@ -62,6 +64,7 @@ class PesertaModel {
       metode: '${json['metode'] ?? ''}',
       statusServer: '${json['status'] ?? ''}',
       namaTim: json['nama_tim'] as String?,
+      jenis: json['jenis'] as String?,
     );
   }
 

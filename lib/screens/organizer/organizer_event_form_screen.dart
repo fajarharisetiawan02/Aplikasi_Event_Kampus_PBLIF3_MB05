@@ -40,6 +40,9 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
   DateTime? _tanggal;
   TimeOfDay? _waktu;
   bool _berbayar = false;
+  bool _pakaiJenis = false; // event tiket dengan beberapa jenis (Reguler, VIP, ...)
+  final List<_BarisJenis> _jenis = [];
+  final List<_BarisJenis> _jenisDibuang = []; // dibuang di dispose, bukan saat dihapus dari layar
   bool _salahTanggal = false;
   bool _salahWaktu = false;
   bool _menyimpan = false;
@@ -50,6 +53,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
 
   String get _tipeAktif =>
       _tipe ?? ((_kategori == 'Musik' || _kategori == 'Seni') ? 'tiket' : 'daftar');
+
+  bool get _pakaiJenisAktif => _tipeAktif == 'tiket' && _pakaiJenis;
 
   @override
   void initState() {
@@ -69,6 +74,19 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
       _harga.text = e.gratis ? '' : e.harga.toString();
       _kuota.text = e.kuota.toString();
       _tipe = e.tipe;
+      if (e.jenisTiket.isNotEmpty) {
+        _pakaiJenis = true;
+        for (final j in e.jenisTiket) {
+          _jenis.add(_BarisJenis(
+            id: j.id,
+            terjual: j.terjual,
+            nama: j.nama,
+            harga: j.harga,
+            kuota: j.kuota,
+            keterangan: j.keterangan,
+          ));
+        }
+      }
       _minAnggota.text = e.minAnggota?.toString() ?? '';
       _maxAnggota.text = e.maxAnggota?.toString() ?? '';
       _banner = e.banner;
@@ -87,6 +105,9 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     _kuota.dispose();
     _minAnggota.dispose();
     _maxAnggota.dispose();
+    for (final j in [..._jenis, ..._jenisDibuang]) {
+      j.dispose();
+    }
     super.dispose();
   }
 
@@ -171,7 +192,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     final minA = int.tryParse(_minAnggota.text.trim()) ?? 0;
     final maxA = int.tryParse(_maxAnggota.text.trim()) ?? 0;
     final timSalah = _tipeAktif == 'tim' && (minA < 1 || maxA < minA);
-    if (kuota < 1 || (_berbayar && harga < 1) || timSalah) {
+    final tiketSalah = _pakaiJenisAktif ? !_jenisValid() : (kuota < 1 || (_berbayar && harga < 1));
+    if (tiketSalah || timSalah) {
       setState(() => _langkah = 1);
       WidgetsBinding.instance.addPostFrameCallback((_) => _formTiket.currentState?.validate());
       return false;
@@ -179,13 +201,73 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     return true;
   }
 
+  void _hidupkanJenis(bool nyala) {
+    setState(() {
+      _pakaiJenis = nyala;
+      if (nyala && _jenis.isEmpty) {
+        // Contoh awal supaya tidak kosong. Harga dan kuota isian sebelumnya dipakai untuk Reguler.
+        _jenis.add(_BarisJenis(
+          nama: 'Reguler',
+          harga: _berbayar ? int.tryParse(_harga.text.trim()) : null,
+          kuota: int.tryParse(_kuota.text.trim()),
+        ));
+        _jenis.add(_BarisJenis(nama: 'VIP'));
+      }
+    });
+  }
+
+  void _tambahJenis() {
+    if (_jenis.length >= 6) return;
+    setState(() => _jenis.add(_BarisJenis()));
+  }
+
+  void _hapusJenis(_BarisJenis baris) {
+    setState(() {
+      _jenis.remove(baris);
+      _jenisDibuang.add(baris);
+    });
+  }
+
+  bool _jenisValid() {
+    if (_jenis.isEmpty) return false;
+    final nama = <String>{};
+    for (final j in _jenis) {
+      final n = j.nama.text.trim();
+      final harga = int.tryParse(j.harga.text.trim());
+      final kuota = int.tryParse(j.kuota.text.trim());
+      if (n.length < 2 || !nama.add(n.toLowerCase())) return false;
+      if (harga == null || harga < 0) return false;
+      if (kuota == null || kuota < 1 || kuota < j.terjual) return false;
+    }
+    return true;
+  }
+
+  List<JenisTiket> _daftarJenis() => [
+        for (final j in _jenis)
+          JenisTiket(
+            id: j.id,
+            nama: j.nama.text.trim(),
+            harga: int.parse(j.harga.text.trim()),
+            kuota: int.parse(j.kuota.text.trim()),
+            terjual: j.terjual,
+            keterangan: j.keterangan.text.trim(),
+          ),
+      ];
+
   // status draft = simpan saja, menunggu = diajukan ke admin untuk disetujui.
   Future<void> _simpan(StatusEvent status) async {
     if (_menyimpan || !_lengkap()) return;
 
     final lama = widget.event;
-    final harga = _berbayar ? (int.tryParse(_harga.text.trim()) ?? 0) : 0;
-    final kuota = int.tryParse(_kuota.text.trim()) ?? 0;
+    final jenis = _pakaiJenisAktif ? _daftarJenis() : <JenisTiket>[];
+
+    // Event dengan jenis tiket: harga = yang termurah, kuota = jumlah semua jenis (server menghitung ulang).
+    final harga = jenis.isNotEmpty
+        ? jenis.map((j) => j.harga).reduce((a, b) => a < b ? a : b)
+        : (_berbayar ? (int.tryParse(_harga.text.trim()) ?? 0) : 0);
+    final kuota = jenis.isNotEmpty
+        ? jenis.fold<int>(0, (jumlah, j) => jumlah + j.kuota)
+        : (int.tryParse(_kuota.text.trim()) ?? 0);
 
     final baru = OrganizerEvent(
       id: lama?.id ?? '',
@@ -206,6 +288,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
       maxAnggota: _tipeAktif == 'tim' ? int.tryParse(_maxAnggota.text.trim()) : null,
       terjual: lama?.terjual ?? 0,
       status: status,
+      jenisTiket: jenis,
     );
 
     setState(() => _menyimpan = true);
@@ -243,7 +326,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
         scrolledUnderElevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: AppColors.textDark),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: AppColors.textDark),
           onPressed: _kembali,
         ),
         title: Text(
@@ -325,8 +408,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.divider)),
       ),
       child: SafeArea(
@@ -390,8 +473,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           DropdownButtonFormField<String>(
             initialValue: _kategori,
             decoration: _dekor(''),
-            hint: const Text('Pilih kategori', style: TextStyle(fontSize: 13, color: AppColors.textHint)),
-            style: const TextStyle(fontSize: 13, color: AppColors.textDark),
+            hint: Text('Pilih kategori', style: TextStyle(fontSize: 13, color: AppColors.textHint)),
+            style: TextStyle(fontSize: 13, color: AppColors.textDark),
             borderRadius: BorderRadius.circular(12),
             items: [for (final k in kategoriEvent) DropdownMenuItem(value: k, child: Text(k))],
             onChanged: (v) => setState(() => _kategori = v),
@@ -487,7 +570,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
               return null;
             },
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 6, left: 4),
             child: Text(
               'Isi dengan nomor WhatsApp yang aktif.',
@@ -532,7 +615,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
         height: ada ? 180 : 96,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.35)),
         ),
@@ -542,7 +625,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                 ? Stack(
                     fit: StackFit.expand,
                     children: [
-                      EventImage(url: _banner),
+                      EventImage(url: _banner, kategori: _kategori),
                       Positioned(
                         right: 8,
                         top: 8,
@@ -556,7 +639,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                       ),
                     ],
                   )
-                : const Row(
+                : Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(Icons.add_photo_alternate_outlined, size: 28, color: AppColors.primaryBlue),
@@ -581,7 +664,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
 
   Widget _tombolBanner(IconData icon, VoidCallback onTap) {
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
@@ -608,7 +691,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
         height: 50,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: salah ? AppColors.danger : AppColors.divider),
         ),
@@ -636,7 +719,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
   Widget _pesanSalah(String teks) {
     return Padding(
       padding: const EdgeInsets.only(top: 6, left: 12),
-      child: Text(teks, style: const TextStyle(fontSize: 12, color: AppColors.danger)),
+      child: Text(teks, style: TextStyle(fontSize: 12, color: AppColors.danger)),
     );
   }
 
@@ -667,8 +750,15 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
             },
             style: AppText.caption,
           ),
+          if (_tipeAktif == 'tiket') ...[
+            const SizedBox(height: 14),
+            _saklarJenis(),
+          ],
           const SizedBox(height: 14),
-          _label(_tipeAktif == 'tiket' ? 'Jenis tiket' : 'Biaya pendaftaran'),
+          if (_pakaiJenisAktif)
+            ..._editorJenis()
+          else ...[
+          _label(_tipeAktif == 'tiket' ? 'Biaya tiket' : 'Biaya pendaftaran'),
           Row(
             children: [
               Expanded(child: _pilihanJenis('Gratis', Icons.card_giftcard_rounded, !_berbayar)),
@@ -696,7 +786,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                 color: AppColors.warningSoft,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.info_outline_rounded, size: 16, color: AppColors.warningDark),
@@ -724,6 +814,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
               return null;
             },
           ),
+          ],
           if (_tipeAktif == 'tim') ...[
             const SizedBox(height: 14),
             _label('Jumlah anggota per tim'),
@@ -765,6 +856,146 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     );
   }
 
+  Widget _saklarJenis() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Beberapa jenis tiket', style: AppText.subtitle),
+                const SizedBox(height: 2),
+                Text(
+                  'Misalnya Reguler, VIP, dan VVIP dengan harga dan kuota masing-masing.',
+                  style: AppText.caption,
+                ),
+              ],
+            ),
+          ),
+          Switch(value: _pakaiJenis, onChanged: _hidupkanJenis),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _editorJenis() {
+    return [
+      _label('Jenis tiket'),
+      for (var i = 0; i < _jenis.length; i++) _kartuJenis(i, _jenis[i]),
+      if (_jenis.length < 6)
+        OutlinedButton.icon(
+          onPressed: _tambahJenis,
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Tambah jenis tiket'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(46),
+            foregroundColor: AppColors.primaryBlue,
+            side: BorderSide(color: AppColors.primaryBlue),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+      const SizedBox(height: 8),
+      Text(
+        'Di aplikasi peserta, harga tampil mulai dari jenis yang paling murah. Maksimal 6 jenis.',
+        style: AppText.caption,
+      ),
+    ];
+  }
+
+  Widget _kartuJenis(int urutan, _BarisJenis j) {
+    final bisaHapus = _jenis.length > 1 && j.terjual == 0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  j.terjual > 0 ? 'Jenis ${urutan + 1} (${j.terjual} terdaftar)' : 'Jenis ${urutan + 1}',
+                  style: AppText.label,
+                ),
+              ),
+              if (bisaHapus)
+                InkWell(
+                  onTap: () => _hapusJenis(j),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.danger),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: j.nama,
+            textCapitalization: TextCapitalization.words,
+            decoration: _dekor('Nama jenis, contoh: VIP'),
+            validator: (v) {
+              final n = (v ?? '').trim();
+              if (n.length < 2) return 'Isi nama jenis tiket';
+              final kembar = _jenis.where((x) => x.nama.text.trim().toLowerCase() == n.toLowerCase()).length > 1;
+              return kembar ? 'Nama jenis tidak boleh sama' : null;
+            },
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: j.harga,
+                  keyboardType: TextInputType.number,
+                  decoration: _dekor('Harga').copyWith(prefixText: 'Rp '),
+                  validator: (v) {
+                    final n = int.tryParse((v ?? '').trim());
+                    return n == null || n < 0 ? 'Isi harga (0 = gratis)' : null;
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextFormField(
+                  controller: j.kuota,
+                  keyboardType: TextInputType.number,
+                  decoration: _dekor('Kuota').copyWith(suffixText: 'tiket'),
+                  validator: (v) {
+                    final n = int.tryParse((v ?? '').trim());
+                    if (n == null || n < 1) return 'Isi kuota';
+                    if (n < j.terjual) return 'Minimal ${j.terjual}';
+                    return null;
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: j.keterangan,
+            maxLength: 150,
+            decoration: _dekor('Keterangan (opsional), contoh: area depan panggung'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _pilihanTipe(String nilai, String label, IconData icon) {
     final aktif = _tipeAktif == nilai;
     return InkWell(
@@ -773,7 +1004,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: aktif ? AppColors.primaryBlue.withValues(alpha: 0.08) : Colors.white,
+          color: aktif ? AppColors.primaryBlue.withValues(alpha: 0.08) : AppColors.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: aktif ? AppColors.primaryBlue : AppColors.divider,
@@ -805,7 +1036,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: aktif ? AppColors.primaryBlue.withValues(alpha: 0.08) : Colors.white,
+          color: aktif ? AppColors.primaryBlue.withValues(alpha: 0.08) : AppColors.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: aktif ? AppColors.primaryBlue : AppColors.divider,
@@ -837,7 +1068,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -847,7 +1078,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           ),
           const SizedBox(height: 4),
           Text(_kategori ?? '-', style: AppText.caption),
-          const Divider(height: 24, color: AppColors.surfaceMuted),
+          Divider(height: 24, color: AppColors.surfaceMuted),
           _baris(Icons.calendar_today_outlined, 'Tanggal', _tanggal == null ? '-' : tanggalEvent(_tanggal!)),
           _baris(Icons.access_time_rounded, 'Waktu', _waktu == null ? '-' : waktuEvent(_waktu!)),
           _baris(Icons.location_on_outlined, 'Lokasi', _lokasi.text.trim().isEmpty ? '-' : _lokasi.text.trim()),
@@ -858,21 +1089,30 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
               'Narahubung',
               '${_narahubung.text.trim()} (${_telepon.text.trim()})',
             ),
-          const Divider(height: 24, color: AppColors.surfaceMuted),
+          Divider(height: 24, color: AppColors.surfaceMuted),
           _baris(
             Icons.how_to_reg_outlined,
             'Jenis',
             switch (_tipeAktif) { 'tiket' => 'Tiket', 'tim' => 'Pendaftaran tim', _ => 'Pendaftaran perorangan' },
           ),
-          _baris(Icons.confirmation_num_outlined, _tipeAktif == 'tim' ? 'Biaya per tim' : (_tipeAktif == 'daftar' ? 'Biaya' : 'Harga'), harga == 0 ? 'Gratis' : formatRupiah(harga)),
-          _baris(Icons.groups_outlined, 'Kuota', '${_kuota.text.trim()} ${switch (_tipeAktif) { 'tim' => 'tim', 'daftar' => 'peserta', _ => 'tiket' }}'),
+          if (_pakaiJenisAktif)
+            for (final j in _jenis)
+              _baris(
+                Icons.sell_outlined,
+                j.nama.text.trim().isEmpty ? 'Jenis tiket' : j.nama.text.trim(),
+                '${(int.tryParse(j.harga.text.trim()) ?? 0) == 0 ? 'Gratis' : formatRupiah(int.tryParse(j.harga.text.trim()) ?? 0)}, kuota ${j.kuota.text.trim()}',
+              )
+          else ...[
+            _baris(Icons.confirmation_num_outlined, _tipeAktif == 'tim' ? 'Biaya per tim' : (_tipeAktif == 'daftar' ? 'Biaya' : 'Harga'), harga == 0 ? 'Gratis' : formatRupiah(harga)),
+            _baris(Icons.groups_outlined, 'Kuota', '${_kuota.text.trim()} ${switch (_tipeAktif) { 'tim' => 'tim', 'daftar' => 'peserta', _ => 'tiket' }}'),
+          ],
           if (_tipeAktif == 'tim')
             _baris(Icons.group_add_outlined, 'Anggota per tim', '${_minAnggota.text.trim()} - ${_maxAnggota.text.trim()} orang'),
           if (_deskripsi.text.trim().isNotEmpty) ...[
-            const Divider(height: 24, color: AppColors.surfaceMuted),
+            Divider(height: 24, color: AppColors.surfaceMuted),
             Text(
               _deskripsi.text.trim(),
-              style: const TextStyle(fontSize: 12, height: 1.5, color: AppColors.textBody),
+              style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.textBody),
             ),
           ],
         ],
@@ -917,5 +1157,34 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
 
   InputDecoration _dekor(String hint, {IconData? icon}) {
     return appInput(hint: hint, icon: icon);
+  }
+}
+
+// Isian satu jenis tiket di form. Controller-nya dibuang di dispose milik State.
+class _BarisJenis {
+  final int? id; // kosong = jenis baru
+  final int terjual;
+  final TextEditingController nama;
+  final TextEditingController harga;
+  final TextEditingController kuota;
+  final TextEditingController keterangan;
+
+  _BarisJenis({
+    this.id,
+    this.terjual = 0,
+    String nama = '',
+    int? harga,
+    int? kuota,
+    String keterangan = '',
+  })  : nama = TextEditingController(text: nama),
+        harga = TextEditingController(text: harga?.toString() ?? ''),
+        kuota = TextEditingController(text: kuota?.toString() ?? ''),
+        keterangan = TextEditingController(text: keterangan);
+
+  void dispose() {
+    nama.dispose();
+    harga.dispose();
+    kuota.dispose();
+    keterangan.dispose();
   }
 }
