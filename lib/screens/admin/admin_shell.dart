@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../utils/admin_store.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_palette.dart';
 import 'admin_beranda_screen.dart';
 import 'admin_event_screen.dart';
 import 'admin_login_screen.dart';
@@ -14,12 +15,13 @@ import 'admin_widgets.dart';
 // Kerangka admin: sidebar navy setinggi layar di kiri, lalu topbar putih
 // (judul halaman, lonceng, akun, keluar) dan isi di sebelah kanannya.
 // Di layar sempit sidebar menjadi drawer.
-const Color _sidebarNavy = Color(0xFF0C4DA5); // biru utama mobile (1565E0) dengan terang-gelap diturunkan
+// Biru utama mobile (1565E0) diturunkan; di mode gelap sidebar dibuat lebih tua lagi.
+Color get _sidebarNavy => AppPalette.aktif == AppPalette.gelap ? const Color(0xFF0A2447) : const Color(0xFF0C4DA5);
 const Color _sidebarGrup = Colors.white70;
 const Color _lencanaOranye = Color(0xFFE65100); // lebih tua dari oranye biasa agar angka putih terbaca
 const Color _sidebarTeks = Colors.white;
 const Color _sidebarIkon = Colors.white;
-const Color _latar = Color(0xFFF1F4F9);
+Color get _latar => AppColors.background;
 const double _tinggiTopbar = 72;
 
 class AdminShell extends StatefulWidget {
@@ -303,10 +305,10 @@ class _AdminShellState extends State<AdminShell> {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: AppColors.surfaceMuted,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.notifications_rounded, size: 19, color: adminNavy),
+              child: Icon(Icons.notifications_rounded, size: 19, color: AppColors.primaryBlue),
             ),
             if (n > 0)
               Positioned(
@@ -342,13 +344,13 @@ class _AdminShellState extends State<AdminShell> {
       tooltip: 'Akun',
       position: PopupMenuPosition.under,
       offset: const Offset(0, 8),
-      color: Colors.white,
+      color: AppColors.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 6,
-      constraints: const BoxConstraints(minWidth: 240),
+      constraints: const BoxConstraints(minWidth: 250, maxWidth: 250),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: adminGaris),
+        side: BorderSide(color: adminGaris),
       ),
       onSelected: (v) {
         if (v == 'keluar') _keluar();
@@ -356,28 +358,49 @@ class _AdminShellState extends State<AdminShell> {
       itemBuilder: (_) => [
         PopupMenuItem<String>(
           enabled: false,
-          child: Column(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                _nama,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark),
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: adminNavy,
+                child: Text(_inisial, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white)),
               ),
-              if (email.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(email, style: const TextStyle(fontSize: 12, color: adminAbu)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _nama,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                    ),
+                    if (email.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: adminAbu),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    AdminBadge.biru('Administrator'),
+                  ],
                 ),
-              const SizedBox(height: 8),
-              const AdminBadge.biru('Administrator'),
+              ),
             ],
           ),
         ),
         const PopupMenuDivider(),
-        const PopupMenuItem<String>(
+        PopupMenuItem<String>(
           value: 'keluar',
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
               Icon(Icons.logout_rounded, size: 18, color: adminMerah),
@@ -406,14 +429,14 @@ class _AdminShellState extends State<AdminShell> {
                   _nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                 ),
-                const Text('Administrator', style: TextStyle(fontSize: 11, color: adminAbu)),
+                Text('Administrator', style: TextStyle(fontSize: 11, color: adminAbu)),
               ],
             ),
           ),
           const SizedBox(width: 6),
-          const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: adminAbu),
+          Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: adminAbu),
         ],
       ),
     );
@@ -423,8 +446,8 @@ class _AdminShellState extends State<AdminShell> {
     return Container(
       height: _tinggiTopbar,
       padding: const EdgeInsets.symmetric(horizontal: 28),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
         border: Border(bottom: BorderSide(color: adminGaris)),
       ),
       child: Row(
@@ -438,18 +461,20 @@ class _AdminShellState extends State<AdminShell> {
                   _menu[_index].$3,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: AppColors.textDark),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   _menu[_index].$4,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5, color: adminAbu),
+                  style: TextStyle(fontSize: 12.5, color: adminAbu),
                 ),
               ],
             ),
           ),
+          const AdminTombolTema(),
+          const SizedBox(width: 10),
           _lonceng(),
           const SizedBox(width: 14),
           Container(width: 1, height: 30, color: adminGaris),
@@ -463,7 +488,10 @@ class _AdminShellState extends State<AdminShell> {
   @override
   Widget build(BuildContext context) {
     final halaman = <Widget>[
-      AdminBerandaScreen(onBukaPengajuan: () => _pilih(1)),
+      AdminBerandaScreen(
+        onBukaPengajuan: () => _pilih(1),
+        onBukaEvent: () => _pilih(2),
+      ),
       const AdminPengajuanScreen(),
       const AdminEventScreen(),
       const AdminPenggunaScreen(),
@@ -503,13 +531,15 @@ class _AdminShellState extends State<AdminShell> {
         return Scaffold(
           backgroundColor: _latar,
           appBar: AppBar(
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.surface,
             foregroundColor: AppColors.textDark,
             elevation: 0,
             scrolledUnderElevation: 0,
-            shape: const Border(bottom: BorderSide(color: adminGaris)),
+            shape: Border(bottom: BorderSide(color: adminGaris)),
             title: Text(_menu[_index].$3, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             actions: [
+              const Center(child: AdminTombolTema()),
+              const SizedBox(width: 10),
               Padding(padding: const EdgeInsets.only(right: 18), child: Center(child: _lonceng())),
             ],
           ),

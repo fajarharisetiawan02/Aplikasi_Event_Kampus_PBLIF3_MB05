@@ -1,17 +1,123 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../models/dashboard_admin_model.dart';
+import '../../models/event_model.dart' show formatRupiah;
 import '../../services/auth_service.dart';
+import '../../services/dashboard_service.dart';
+import '../../services/event_service.dart';
 import '../../utils/admin_store.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_palette.dart';
+import '../../utils/app_text.dart';
+import '../../widgets/event_image.dart';
 import 'admin_widgets.dart';
 
-// Beranda admin: ringkasan platform dan jalan pintas ke pengajuan yang menunggu.
-class AdminBerandaScreen extends StatelessWidget {
+// Beranda admin: ringkasan platform dari backend, hal yang perlu diputuskan, dan event terbaru.
+class AdminBerandaScreen extends StatefulWidget {
   final VoidCallback onBukaPengajuan;
+  final VoidCallback onBukaEvent;
 
   const AdminBerandaScreen({
     super.key,
     required this.onBukaPengajuan,
+    required this.onBukaEvent,
   });
+
+  @override
+  State<AdminBerandaScreen> createState() => _AdminBerandaScreenState();
+}
+
+class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
+  static const _jedaSegar = Duration(seconds: 20);
+  static const _bulanPendek = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  static const _hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+  static const _bulan = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+  ];
+
+  Timer? _timer;
+  List<Map<String, dynamic>> _event = [];
+  bool _sudahMuat = false;
+  DashboardAdmin? _ringkasan;
+  bool _ringkasanGagal = false;
+  bool _memuat = true;
+  bool _sedangMuat = false;
+  String? _galat;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+    _timer = Timer.periodic(_jedaSegar, (_) => _muat(diam: true));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  // diam = penyegaran otomatis: tidak menampilkan pemuatan, dan kalau gagal data lama tetap tampil.
+  Future<void> _muat({bool diam = false}) async {
+    if (_sedangMuat) return;
+    _sedangMuat = true;
+
+    if (!diam && mounted) {
+      setState(() {
+        _memuat = true;
+        _galat = null;
+      });
+    }
+
+    // Daftar event dan ringkasan penjualan dimuat terpisah: salah satu gagal, yang lain tetap tampil.
+    final muatRingkasan = DashboardService.admin().then<DashboardAdmin?>((r) => r).catchError((Object _) => null);
+    try {
+      final hasil = await EventService.getMine();
+      if (!mounted) return;
+      setState(() {
+        _event = hasil;
+        _sudahMuat = true;
+        _galat = null;
+      });
+    } catch (e) {
+      if (mounted && !diam) setState(() => _galat = '$e');
+    }
+
+    final ringkasan = await muatRingkasan;
+    if (mounted) {
+      setState(() {
+        if (ringkasan != null) _ringkasan = ringkasan;
+        _ringkasanGagal = ringkasan == null && _ringkasan == null;
+      });
+    }
+
+    _sedangMuat = false;
+    if (mounted) setState(() => _memuat = false);
+  }
+
+  // ===== Data turunan =====
+
+  // Draft penyelenggara belum perlu dilihat admin.
+  List<Map<String, dynamic>> get _eventTampil => _event.where((e) => e['status'] != 'draft').toList();
+
+  List<Map<String, dynamic>> get _eventMenunggu => _event.where((e) => e['status'] == 'pending').toList();
+
+  bool _sudahLewat(Map<String, dynamic> e) {
+    final t = DateTime.tryParse('${e['tanggal']}');
+    if (t == null) return false;
+    final n = DateTime.now();
+    return t.isBefore(DateTime(n.year, n.month, n.day));
+  }
+
+  String _rupiah(int v) => v == 0 ? 'Rp0' : formatRupiah(v);
+
+  String _tanggalHariIni() {
+    final n = DateTime.now();
+    return '${_hari[n.weekday - 1]}, ${n.day} ${_bulan[n.month - 1]} ${n.year}';
+  }
+
+  // ===== Tampilan =====
 
   @override
   Widget build(BuildContext context) {
@@ -21,31 +127,65 @@ class AdminBerandaScreen extends StatelessWidget {
         return ValueListenableBuilder<List<PenggunaAdmin>>(
           valueListenable: daftarPengguna,
           builder: (context, pengguna, _) {
-            final menunggu = pengajuan.where((p) => p.status == StatusPengajuan.menunggu).toList();
-            final penyelenggara = pengguna.where((u) => u.peran == 'Penyelenggara').length;
-            final event = daftarEventAdmin.take(3).toList();
+            final pengajuanMenunggu = pengajuan.where((p) => p.status == StatusPengajuan.menunggu).toList();
+            final eventMenunggu = _eventMenunggu;
 
             return AdminHalaman(
               children: [
-                _sambutan(menunggu.length),
+                _sambutan(pengajuanMenunggu.length, eventMenunggu.length),
+                if (_galat != null) ...[
+                  const SizedBox(height: 16),
+                  _kotakGalat(),
+                ],
                 const SizedBox(height: 16),
-                _statistik(pengguna.length, penyelenggara, daftarEventAdmin.length, menunggu.length),
+                _statistik(pengguna),
                 const SizedBox(height: 16),
                 LayoutBuilder(
                   builder: (context, c) {
-                    final tinjau = _perluDitinjau(menunggu);
-                    final terbaru = _eventTerbaru(event);
-                    if (c.maxWidth >= 900) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 5, child: tinjau),
-                          const SizedBox(width: 16),
-                          Expanded(flex: 6, child: terbaru),
-                        ],
+                    if (c.maxWidth >= 1100) {
+                      return SizedBox(
+                        height: 350,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(flex: 6, child: _grafikGaris(isi: true)),
+                            const SizedBox(width: 16),
+                            Expanded(flex: 4, child: _grafikDonat()),
+                          ],
+                        ),
                       );
                     }
-                    return Column(children: [tinjau, const SizedBox(height: 16), terbaru]);
+                    return Column(children: [_grafikGaris(), const SizedBox(height: 16), _grafikDonat()]);
+                  },
+                ),
+                const SizedBox(height: 16),
+                LayoutBuilder(
+                  builder: (context, c) {
+                    final lebar = c.maxWidth >= 900;
+                    final lebarKiri = lebar ? (c.maxWidth - 16) * 5 / 11 : c.maxWidth;
+                    final kiri = Column(
+                      children: [
+                        _perluDitinjau(pengajuanMenunggu, eventMenunggu),
+                        const SizedBox(height: 16),
+                        _komposisiPengguna(pengguna, samping: lebarKiri - 44 >= 360),
+                      ],
+                    );
+                    final kanan = _eventTerbaru(isi: lebar);
+
+                    if (lebar) {
+                      // Tinggi dua kolom disamakan: panel event terbaru mengikuti kolom kiri.
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(flex: 5, child: kiri),
+                            const SizedBox(width: 16),
+                            Expanded(flex: 6, child: kanan),
+                          ],
+                        ),
+                      );
+                    }
+                    return Column(children: [kiri, const SizedBox(height: 16), kanan]);
                   },
                 ),
               ],
@@ -56,96 +196,142 @@ class AdminBerandaScreen extends StatelessWidget {
     );
   }
 
-  // Spanduk sambutan: ucapan, dan ringkasan satu kalimat tentang yang perlu dikerjakan.
-  Widget _sambutan(int menunggu) {
-    final nama = AuthService.currentUser?.nama ?? 'Admin';
-
+  Widget _kotakGalat() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [adminNavy, AppColors.primaryBlue],
-        ),
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.dangerSoft,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
+          Icon(Icons.cloud_off_rounded, size: 18, color: AppColors.dangerDark),
+          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Selamat datang, $nama',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  menunggu > 0
-                      ? '$menunggu pengajuan penyelenggara menunggu keputusanmu.'
-                      : 'Semua pengajuan sudah ditinjau. Tidak ada yang perlu ditindaklanjuti.',
-                  style: const TextStyle(fontSize: 13.5, color: Color(0xFFDBEAFE)),
-                ),
-              ],
+            child: Text(
+              'Data event dan penjualan belum bisa dimuat. $_galat',
+              style: TextStyle(fontSize: 13, color: AppColors.dangerDark),
             ),
           ),
-          if (menunggu > 0) ...[
-            const SizedBox(width: 16),
-            ElevatedButton(
-              onPressed: onBukaPengajuan,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: adminNavy,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: const Text('Tinjau pengajuan', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-            ),
-          ],
+          TextButton(onPressed: _muat, child: const Text('Coba lagi')),
         ],
       ),
     );
   }
 
-  Widget _statistik(int pengguna, int penyelenggara, int event, int menunggu) {
+  // Spanduk sambutan: nama, tanggal, dan satu kalimat tentang yang menunggu keputusan.
+  Widget _sambutan(int pengajuan, int event) {
+    final nama = AuthService.currentUser?.nama ?? 'Admin';
+    final kalimat = <String>[
+      if (pengajuan > 0) '$pengajuan pengajuan penyelenggara',
+      if (event > 0) '$event event',
+    ];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+      decoration: BoxDecoration(
+        // Satu warna biru (tanpa gradasi); sedikit lebih gelap di mode gelap agar tidak menyilaukan.
+        color: AppPalette.aktif == AppPalette.gelap ? const Color(0xFF1E3A6E) : const Color(0xFF134B94),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 14,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_tanggalHariIni(), style: const TextStyle(fontSize: 12.5, color: Color(0xFFBFD7F5))),
+                const SizedBox(height: 6),
+                Text(
+                  'Selamat datang, $nama',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  kalimat.isEmpty
+                      ? 'Tidak ada yang menunggu keputusanmu saat ini.'
+                      : '${kalimat.join(' dan ')} menunggu keputusanmu.',
+                  style: const TextStyle(fontSize: 14, color: Color(0xFFDBEAFE)),
+                ),
+              ],
+            ),
+          ),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              if (pengajuan > 0) _tombolSambutan('Tinjau pengajuan', widget.onBukaPengajuan),
+              if (event > 0) _tombolSambutan('Tinjau event', widget.onBukaEvent),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tombolSambutan(String label, VoidCallback onTap) {
+    return ElevatedButton(
+      onPressed: onTap,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: adminNavy,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+    );
+  }
+
+  Widget _statistik(List<PenggunaAdmin> pengguna) {
+    final r = _ringkasan;
+    final tampil = _eventTampil.where((e) => e['status'] == 'published').toList();
+    final penyelenggara = pengguna.where((u) => u.peran == 'Penyelenggara').length;
+    final tayang = tampil.where((e) => !_sudahLewat(e)).length;
+
     final kartu = <Widget>[
-      AdminStatCard(
+      _KartuStat(
         ikon: Icons.people_outline_rounded,
         warna: AppColors.primaryBlue,
         label: 'Total pengguna',
-        nilai: '$pengguna',
-        ket: 'akun terdaftar',
+        nilai: pengguna.isEmpty && !_sudahMuat ? '-' : '${pengguna.length}',
+        ket: pengguna.isEmpty && !_sudahMuat ? null : '$penyelenggara penyelenggara',
       ),
-      AdminStatCard(
-        ikon: Icons.badge_outlined,
-        warna: const Color(0xFF7C3AED),
-        label: 'Penyelenggara',
-        nilai: '$penyelenggara',
-        ket: 'bisa membuat event',
-      ),
-      AdminStatCard(
+      _KartuStat(
         ikon: Icons.event_note_outlined,
-        warna: const Color(0xFF16A34A),
+        warna: const Color(0xFF7C3AED),
         label: 'Total event',
-        nilai: '$event',
-        ket: 'semua status',
+        nilai: _sudahMuat ? '${tampil.length}' : '-',
+        ket: _sudahMuat ? '$tayang sedang tayang' : null,
       ),
-      AdminStatCard(
-        ikon: Icons.hourglass_top_rounded,
+      _KartuStat(
+        ikon: Icons.confirmation_number_outlined,
+        warna: const Color(0xFF16A34A),
+        label: 'Tiket terjual',
+        nilai: r == null ? '-' : '${r.tiketTerjual}',
+        ket: r == null ? null : '${r.pesertaHadir} sudah hadir',
+      ),
+      _KartuStat(
+        ikon: Icons.payments_outlined,
         warna: AppColors.accentOrange,
-        label: 'Pengajuan menunggu',
-        nilai: '$menunggu',
-        ket: 'perlu keputusan',
+        label: 'Total pendapatan',
+        nilai: r == null ? '-' : _rupiah(r.pendapatan),
+        ket: r == null
+            ? null
+            : (r.menungguPembayaran > 0 ? '${r.menungguPembayaran} menunggu pembayaran' : 'dari tiket yang sudah dibayar'),
       ),
     ];
 
     return LayoutBuilder(
       builder: (context, c) {
-        final kolom = c.maxWidth >= 760 ? 4 : 2;
+        final kolom = c.maxWidth >= 1000 ? 4 : 2;
         const jarak = 16.0;
         final lebar = (c.maxWidth - jarak * (kolom - 1)) / kolom;
 
@@ -161,24 +347,436 @@ class AdminBerandaScreen extends StatelessWidget {
   Widget _kepala(String judul, String sub) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: adminGaris))),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: adminGaris))),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              judul,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textDark),
-            ),
+            child: Text(judul, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textDark)),
           ),
-          Text(sub, style: const TextStyle(fontSize: 12.5, color: adminAbu)),
+          Text(sub, style: TextStyle(fontSize: 12.5, color: adminAbu)),
         ],
       ),
     );
   }
 
-  // Pengajuan yang menunggu, dengan jalan pintas ke halaman Pengajuan.
-  Widget _perluDitinjau(List<Pengajuan> menunggu) {
-    final ada = menunggu.isNotEmpty;
+  // Satu baris di daftar "Perlu ditinjau" dengan garis oranye di kiri.
+  Widget _barisTinjau({required Widget depan, required String judul, required String ket, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.warningSoft.withValues(alpha: 0.5),
+          border: Border(
+            left: BorderSide(color: AppColors.accentOrange, width: 3),
+            bottom: BorderSide(color: adminGaris),
+          ),
+        ),
+        child: Row(
+          children: [
+            depan,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    judul,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                  ),
+                  Text(ket, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: adminAbu)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            AdminTombolAksi(label: 'Tinjau', jenis: AdminAksi.detail, onTap: onTap),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _barisLainnya(String teks, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: Row(
+          children: [
+            Text(
+              'Dan $teks',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.primaryBlue),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.primaryBlue),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Pengajuan penyelenggara dan event yang menunggu keputusan admin.
+  Widget _perluDitinjau(List<Pengajuan> pengajuan, List<Map<String, dynamic>> event) {
+    final total = pengajuan.length + event.length;
+
+    return AdminPanel(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _kepala('Perlu ditinjau', total > 0 ? '$total menunggu keputusan' : 'Semua sudah ditinjau'),
+            if (total == 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 36),
+                child: Column(
+                  children: [
+                    Icon(Icons.check_circle_outline_rounded, size: 40, color: AppColors.success),
+                    const SizedBox(height: 8),
+                    Text('Tidak ada yang perlu ditindaklanjuti', style: TextStyle(fontSize: 13, color: adminAbu)),
+                  ],
+                ),
+              )
+            else ...[
+              for (final p in pengajuan.take(3))
+                _barisTinjau(
+                  depan: AdminAvatar(nama: p.nama, radius: 18),
+                  judul: p.nama,
+                  ket: 'Ingin jadi penyelenggara, ${p.organisasi}',
+                  onTap: widget.onBukaPengajuan,
+                ),
+              for (final e in event.take(3))
+                _barisTinjau(
+                  // Sama seperti daftar event lain: banner event, atau ikon kategorinya bila belum ada banner.
+                  depan: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: EventImage(
+                      url: e['banner'] as String?,
+                      kategori: e['kategori'] as String?,
+                      width: 36,
+                      height: 36,
+                    ),
+                  ),
+                  judul: '${e['judul']}',
+                  ket: 'Event baru dari ${(e['organizer'] is Map ? e['organizer']['nama'] : null) ?? '-'}',
+                  onTap: widget.onBukaEvent,
+                ),
+              // Yang tidak muat di daftar ditunjukkan jumlahnya, dan bisa dibuka lewat halaman masing-masing.
+              if (pengajuan.length > 3)
+                _barisLainnya('${pengajuan.length - 3} pengajuan lainnya', widget.onBukaPengajuan),
+              if (event.length > 3) _barisLainnya('${event.length - 3} event lainnya', widget.onBukaEvent),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Komposisi akun per peran: donat di kiri, legenda beserta ikon peran di kanan.
+  Widget _komposisiPengguna(List<PenggunaAdmin> pengguna, {required bool samping}) {
+    const peran = <(String, Color, IconData)>[
+      ('Mahasiswa', Color(0xFF2563EB), Icons.school_outlined),
+      ('Penyelenggara', Color(0xFF7C3AED), Icons.campaign_outlined),
+      ('Panitia', Color(0xFF0891B2), Icons.qr_code_scanner_rounded),
+      ('Admin', Color(0xFF64748B), Icons.admin_panel_settings_outlined),
+    ];
+    final total = pengguna.length;
+    final jumlah = [for (final p in peran) pengguna.where((u) => u.peran == p.$1).length];
+
+    final donat = SizedBox(
+      width: 170,
+      height: 170,
+      child: CustomPaint(
+        painter: _GrafikDonat(
+          nilai: [for (final n in jumlah) n.toDouble()],
+          warna: [for (final p in peran) p.$2],
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$total', style: AppText.heading),
+              Text('akun', style: TextStyle(fontSize: 12, color: adminAbu)),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final legenda = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < peran.length; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: peran[i].$2.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(peran[i].$3, size: 16, color: peran[i].$2),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(peran[i].$1, style: TextStyle(fontSize: 13, color: AppColors.textDark))),
+                const SizedBox(width: 8),
+                Text(
+                  '${jumlah[i]} (${(total == 0 ? 0 : jumlah[i] * 100 / total).toStringAsFixed(1)}%)',
+                  style: TextStyle(fontSize: 12.5, color: adminAbu),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+
+    return AdminPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _kepalaGrafik(Icons.groups_outlined, AppColors.primaryBlue, 'Pengguna per Peran', '$total akun terdaftar'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+            child: samping
+                ? Row(
+                    children: [
+                      donat,
+                      const SizedBox(width: 22),
+                      Expanded(child: legenda),
+                    ],
+                  )
+                : Column(children: [donat, const SizedBox(height: 16), legenda]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _kepalaGrafik(IconData ikon, Color warna, String judul, String sub) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 0),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: warna.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+            child: Icon(ikon, size: 19, color: warna),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(judul, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                Text(sub, style: TextStyle(fontSize: 12.5, color: adminAbu)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Grafik garis: jumlah event dan tiket terjual per bulan pelaksanaan (6 bulan lalu sampai 5 bulan ke depan).
+  // isi = true: grafik mengisi tinggi panel yang sudah ditentukan; kalau false, tingginya tetap.
+  // Data dari backend: tiket yang sudah dibayar per bulan pembelian, 12 bulan terakhir.
+  Widget _grafikGaris({bool isi = false}) {
+    final r = _ringkasan;
+    final tren = r?.tren ?? const <TrenBulan>[];
+    final tiket = [for (final t in tren) t.tiket.toDouble()];
+    final totalTiket = tren.fold<int>(0, (a, t) => a + t.tiket);
+    final totalUang = tren.fold<int>(0, (a, t) => a + t.pendapatan);
+
+    Widget chip(String teks, Color warna) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(color: warna.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(99)),
+          child: Text(teks, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: warna)),
+        );
+
+    final Widget area;
+    if (r == null) {
+      area = Center(
+        child: _ringkasanGagal
+            ? Text('Data penjualan belum bisa dimuat.', style: TextStyle(fontSize: 13, color: adminAbu))
+            : const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5)),
+      );
+    } else {
+      area = Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+        child: CustomPaint(
+          size: Size.infinite,
+          painter: _GrafikGaris(
+            label: [for (final t in tren) _bulanPendek[t.bulan - 1]],
+            tahun: [for (final t in tren) t.tahun],
+            seri: [tiket],
+            warna: [AppColors.primaryBlue],
+            garis: adminGaris,
+            teks: adminAbu,
+            isiTitik: AppColors.surface,
+          ),
+        ),
+      );
+    }
+
+    return AdminPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _kepalaGrafik(Icons.show_chart_rounded, AppColors.primaryBlue, 'Penjualan Tiket per Bulan',
+              'Tiket berbayar dari semua event, per bulan pembelian'),
+          if (r != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  chip('$totalTiket tiket', AppColors.primaryBlue),
+                  chip(_rupiah(totalUang), AppColors.accentOrange),
+                ],
+              ),
+            ),
+          if (isi) Expanded(child: area) else SizedBox(height: 270, child: area),
+        ],
+      ),
+    );
+  }
+
+  static const _warnaKategori = <String, Color>{
+    'Musik': Color(0xFF7C3AED),
+    'Olahraga': Color(0xFFEA580C),
+    'Seminar': Color(0xFF2563EB),
+    'Seni': Color(0xFFDB2777),
+    'Teknologi': Color(0xFF0891B2),
+  };
+
+  // Grafik donat: pembagian event terbit menurut kategori.
+  Widget _grafikDonat() {
+    final jumlah = <String, int>{};
+    for (final e in _eventTampil.where((e) => e['status'] == 'published')) {
+      final k = '${e['kategori'] ?? 'Lainnya'}';
+      jumlah[k] = (jumlah[k] ?? 0) + 1;
+    }
+    final kunci = jumlah.keys.toList()..sort((a, b) => jumlah[b]!.compareTo(jumlah[a]!));
+    final total = jumlah.values.fold<int>(0, (a, b) => a + b);
+
+    // Paling banyak 5 irisan: kalau kategorinya lebih, yang terkecil digabung menjadi "Lainnya".
+    const maksIrisan = 5;
+    if (kunci.length > maksIrisan) {
+      final sisa = kunci.sublist(maksIrisan - 1);
+      final gabungan = sisa.fold<int>(0, (a, k) => a + jumlah[k]!);
+      kunci.removeRange(maksIrisan - 1, kunci.length);
+      for (final k in sisa) {
+        jumlah.remove(k);
+      }
+      jumlah['Lainnya'] = gabungan;
+      kunci.add('Lainnya');
+    }
+
+    Color warna(String k) => _warnaKategori[k] ?? const Color(0xFF64748B);
+
+    return AdminPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _kepalaGrafik(Icons.donut_large_rounded, const Color(0xFF7C3AED), 'Event per Kategori',
+              'Persentase event yang sedang terbit'),
+          if (!_sudahMuat && _galat == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 70),
+              child: Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5))),
+            )
+          else if (total == 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 70),
+              child: Center(child: Text('Belum ada data', style: TextStyle(fontSize: 13, color: adminAbu))),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final donat = SizedBox(
+                    width: 170,
+                    height: 170,
+                    child: CustomPaint(
+                      painter: _GrafikDonat(
+                        nilai: [for (final k in kunci) jumlah[k]!.toDouble()],
+                        warna: [for (final k in kunci) warna(k)],
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('$total', style: AppText.heading),
+                            Text('event', style: TextStyle(fontSize: 12, color: adminAbu)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                  final legenda = Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final k in kunci)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            children: [
+                              Container(width: 10, height: 10, decoration: BoxDecoration(color: warna(k), shape: BoxShape.circle)),
+                              const SizedBox(width: 10),
+                              Expanded(child: Text(k, style: TextStyle(fontSize: 13, color: AppColors.textDark))),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${jumlah[k]} (${(jumlah[k]! * 100 / total).toStringAsFixed(1)}%)',
+                                style: TextStyle(fontSize: 12.5, color: adminAbu),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+
+                  if (c.maxWidth >= 360) {
+                    return Row(
+                      children: [
+                        donat,
+                        const SizedBox(width: 22),
+                        Expanded(child: legenda),
+                      ],
+                    );
+                  }
+                  return Column(children: [donat, const SizedBox(height: 16), legenda]);
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  AdminBadge _badgeEvent(Map<String, dynamic> e) {
+    switch (e['status']) {
+      case 'pending':
+        return AdminBadge.kuning('Menunggu');
+      case 'rejected':
+        return AdminBadge.merah('Ditolak');
+      case 'cancelled':
+        return AdminBadge.abu('Dibatalkan');
+      default:
+        return _sudahLewat(e) ? AdminBadge.abu('Selesai') : AdminBadge.hijau('Tayang');
+    }
+  }
+
+  // isi = true: panel mengikuti tinggi kolom di sebelahnya, tautan di bawah tetap di dasar panel.
+  Widget _eventTerbaru({bool isi = false}) {
+    final daftar = _eventTampil.take(5).toList();
 
     return AdminPanel(
       child: Material(
@@ -187,133 +785,336 @@ class AdminBerandaScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _kepala(
-              'Perlu ditinjau',
-              ada ? '${menunggu.length} pengajuan penyelenggara menunggu' : 'Semua sudah ditinjau',
+              'Event terbaru',
+              _eventTampil.length > daftar.length
+                  ? '${daftar.length} dari ${_eventTampil.length} event'
+                  : '${_eventTampil.length} event',
             ),
-            if (!ada)
+            if (_memuat && _event.isEmpty)
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Column(
-                  children: [
-                    Icon(Icons.check_circle_outline_rounded, size: 40, color: Color(0xFF16A34A)),
-                    SizedBox(height: 8),
-                    Text(
-                      'Tidak ada yang perlu ditindaklanjuti',
-                      style: TextStyle(fontSize: 13, color: adminAbu),
-                    ),
-                  ],
-                ),
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5))),
+              )
+            else if (daftar.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Center(child: Text('Belum ada event', style: TextStyle(fontSize: 13, color: adminAbu))),
               )
             else
-              for (final p in menunggu.take(4))
-                InkWell(
-                  onTap: onBukaPengajuan,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFFFFBF2),
-                      border: Border(
-                        left: BorderSide(color: AppColors.accentOrange, width: 3),
-                        bottom: BorderSide(color: Color(0xFFEEF1F6)),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        AdminAvatar(nama: p.nama, radius: 18),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                p.nama,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textDark,
-                                ),
-                              ),
-                              Text(
-                                '${p.organisasi}, ${p.tanggal}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12, color: adminAbu),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        AdminTombolAksi(label: 'Tinjau', jenis: AdminAksi.detail, onTap: onBukaPengajuan),
-                      ],
-                    ),
+              for (var i = 0; i < daftar.length; i++) _barisEvent(daftar[i], akhir: i == daftar.length - 1),
+            if (isi) const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: adminGaris))),
+              child: InkWell(
+                onTap: widget.onBukaEvent,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Text(
+                    'Lihat semua event',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.primaryBlue),
                   ),
                 ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _eventTerbaru(List<EventAdmin> event) {
-    return AdminPanel(
+  Widget _barisEvent(Map<String, dynamic> e, {required bool akhir}) {
+    final kuota = (e['kuota'] as num?)?.toInt() ?? 0;
+    final terjual = (e['kuota_terjual'] as num?)?.toInt() ?? 0;
+    final tgl = DateTime.tryParse('${e['tanggal']}');
+    final penyelenggara = (e['organizer'] is Map ? e['organizer']['nama'] : null) ?? '-';
+
+    return InkWell(
+      onTap: widget.onBukaEvent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(border: akhir ? null : Border(bottom: BorderSide(color: adminGaris))),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: EventImage(
+                url: e['banner_url'] as String?,
+                kategori: e['kategori'] as String?,
+                width: 46,
+                height: 46,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${e['judul']}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$penyelenggara, ${tgl == null ? '-' : adminTanggalPendek(tgl)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: adminAbu),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 84,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('$terjual / $kuota', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                  const SizedBox(height: 5),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: kuota == 0 ? 0 : (terjual / kuota).clamp(0.0, 1.0),
+                      minHeight: 5,
+                      color: AppColors.primaryBlue,
+                      backgroundColor: AppColors.surfaceMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            _badgeEvent(e),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Menggambar garis dengan area berwarna di bawahnya; tiap seri diskalakan sendiri supaya
+// event (puluhan) dan tiket (ratusan) sama-sama terlihat bentuknya.
+class _GrafikGaris extends CustomPainter {
+  final List<String> label;
+  final List<int> tahun; // sejajar dengan label
+  final List<List<double>> seri;
+  final List<Color> warna;
+  final Color garis;
+  final Color teks;
+  final Color isiTitik;
+
+  _GrafikGaris({
+    required this.label,
+    required this.tahun,
+    required this.seri,
+    required this.warna,
+    required this.garis,
+    required this.teks,
+    required this.isiTitik,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const kiri = 8.0, kanan = 8.0, atas = 26.0, bawah = 40.0;
+    final w = size.width - kiri - kanan;
+    final h = size.height - atas - bawah;
+    final n = label.length;
+    final jarak = n > 1 ? w / (n - 1) : w;
+
+    final pGaris = Paint()
+      ..color = garis
+      ..strokeWidth = 1;
+    for (var i = 0; i <= 4; i++) {
+      final y = atas + h * i / 4;
+      canvas.drawLine(Offset(kiri, y), Offset(size.width - kanan, y), pGaris);
+    }
+
+    void tulis(String t, Offset pusat, {Color? warnaTeks, FontWeight tebal = FontWeight.w400, double ukuran = 11.5}) {
+      final tp = TextPainter(
+        text: TextSpan(text: t, style: TextStyle(fontSize: ukuran, fontWeight: tebal, color: warnaTeks ?? teks)),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(pusat.dx - tp.width / 2, pusat.dy - tp.height / 2));
+    }
+
+    // Lebar cukup: tahun ditulis di setiap bulan ("Des 2026"). Sempit: tahun hanya di bulan pertama dan setiap Januari.
+    final penuh = jarak >= 62;
+    for (var i = 0; i < n; i++) {
+      final String teksLabel;
+      if (penuh) {
+        teksLabel = '${label[i]} ${tahun[i]}';
+      } else if (i == 0 || label[i] == 'Jan') {
+        teksLabel = '${label[i]}\n${tahun[i]}';
+      } else {
+        teksLabel = label[i];
+      }
+      tulis(teksLabel, Offset(kiri + jarak * i, size.height - bawah / 2 + 4));
+    }
+
+    for (var s = 0; s < seri.length; s++) {
+      final data = seri[s];
+      final maks = data.fold<double>(0, (a, b) => a > b ? a : b);
+      final skala = maks == 0 ? 1.0 : maks;
+      final titik = [
+        for (var i = 0; i < n; i++) Offset(kiri + jarak * i, atas + h - (data[i] / skala) * h * 0.9),
+      ];
+
+      // garis dilengkungkan lewat titik tengah antar titik
+      final jalur = Path()..moveTo(titik.first.dx, titik.first.dy);
+      for (var i = 1; i < titik.length; i++) {
+        final a = titik[i - 1], b = titik[i];
+        final tengah = (a.dx + b.dx) / 2;
+        jalur.cubicTo(tengah, a.dy, tengah, b.dy, b.dx, b.dy);
+      }
+
+      final area = Path.from(jalur)
+        ..lineTo(titik.last.dx, atas + h)
+        ..lineTo(titik.first.dx, atas + h)
+        ..close();
+      canvas.drawPath(
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [warna[s].withValues(alpha: 0.22), warna[s].withValues(alpha: 0.0)],
+          ).createShader(Rect.fromLTWH(0, atas, size.width, h)),
+      );
+
+      canvas.drawPath(
+        jalur,
+        Paint()
+          ..color = warna[s]
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..strokeCap = StrokeCap.round,
+      );
+
+      for (var i = 0; i < n; i++) {
+        canvas.drawCircle(titik[i], 5, Paint()..color = isiTitik);
+        canvas.drawCircle(
+          titik[i],
+          5,
+          Paint()
+            ..color = warna[s]
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.2,
+        );
+        if (data[i] > 0) {
+          tulis(
+            data[i].toInt().toString(),
+            Offset(titik[i].dx, titik[i].dy - (s == 0 ? 15 : 15)),
+            warnaTeks: warna[s],
+            tebal: FontWeight.w700,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GrafikGaris old) => old.seri != seri || old.label != label || old.tahun != tahun || old.isiTitik != isiTitik || old.garis != garis;
+}
+
+// Kartu ringkasan: garis warna di atas, angka besar, ikon di kanan, dan keterangan dalam chip.
+class _KartuStat extends StatelessWidget {
+  final IconData ikon;
+  final Color warna;
+  final String label;
+  final String nilai;
+  final String? ket;
+
+  const _KartuStat({
+    required this.ikon,
+    required this.warna,
+    required this.label,
+    required this.nilai,
+    this.ket,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: adminKartuDekor(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _kepala('Event terbaru', '${daftarEventAdmin.length} event'),
-          for (final e in event) _eventBaris(e),
-        ],
-      ),
-    );
-  }
-
-  Widget _eventBaris(EventAdmin e) {
-    final badge = switch (e.status) {
-      'Terbit' => const AdminBadge.hijau('Terbit'),
-      'Draft' => const AdminBadge.kuning('Draft'),
-      _ => const AdminBadge.abu('Selesai'),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEEF1F6)))),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.primaryBlue.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.event_rounded, size: 21, color: AppColors.primaryBlue),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
+          Container(height: 3, color: warna),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 18, 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  e.judul,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: Text(label, style: TextStyle(fontSize: 13, color: adminAbu))),
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(color: warna.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                      child: Icon(ikon, size: 22, color: warna),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text('${e.penyelenggara}, ${e.tanggal}', style: const TextStyle(fontSize: 12, color: adminAbu)),
+                Text(nilai, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: warna)),
+                const SizedBox(height: 10),
+                // Tanpa keterangan (saat memuat) ruangnya tetap disisakan supaya tinggi semua kartu sama.
+                if (ket == null)
+                  const SizedBox(height: 25)
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: warna.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(99)),
+                    child: Text(ket!, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: warna)),
+                  ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Text(
-            '${e.terdaftar} / ${e.kuota}',
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
-          ),
-          const SizedBox(width: 12),
-          badge,
         ],
       ),
     );
   }
+}
+
+class _GrafikDonat extends CustomPainter {
+  final List<double> nilai;
+  final List<Color> warna;
+
+  _GrafikDonat({required this.nilai, required this.warna});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tebal = 26.0;
+    final total = nilai.fold<double>(0, (a, b) => a + b);
+    if (total == 0) return;
+    final kotak = Rect.fromLTWH(tebal / 2, tebal / 2, size.width - tebal, size.height - tebal);
+    final celah = nilai.length > 1 ? 0.04 : 0.0;
+    var awal = -3.14159265 / 2;
+
+    for (var i = 0; i < nilai.length; i++) {
+      final sapu = nilai[i] / total * 2 * 3.14159265;
+      canvas.drawArc(
+        kotak,
+        awal + celah / 2,
+        sapu - celah,
+        false,
+        Paint()
+          ..color = warna[i]
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = tebal,
+      );
+      awal += sapu;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GrafikDonat old) => old.nilai != nilai;
 }
