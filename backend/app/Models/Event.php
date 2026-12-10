@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Event extends Model
 {
+    // Jenis tiket selalu ikut dimuat, supaya setiap respons event membawa daftar jenisnya.
+    protected $with = ['jenisTiket'];
+
     protected $fillable = [
         'judul', 'deskripsi', 'kategori', 'banner_url',
         'tanggal', 'waktu', 'lokasi', 'alamat', 'narahubung', 'narahubung_telepon',
@@ -29,6 +33,12 @@ class Event extends Model
     public function organizer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'organizer_id');
+    }
+
+    // Jenis tiket (Reguler, VIP, ...). Kosong berarti event memakai satu harga dan satu kuota seperti biasa.
+    public function jenisTiket(): HasMany
+    {
+        return $this->hasMany(TicketType::class)->orderBy('urutan')->orderBy('id');
     }
 
     // Banner hasil unggah disimpan sebagai path relatif (storage/banners/...), supaya
@@ -78,6 +88,7 @@ class Event extends Model
             'alamat' => $this->alamat,
             'narahubung' => $this->narahubung,
             'narahubung_telepon' => $this->narahubung_telepon,
+            // Kalau event punya jenis tiket: harga = harga termurah, kuota = jumlah semua jenis.
             'harga' => $this->harga,
             'kuota' => $this->kuota,
             'kuota_terjual' => $this->kuota_terjual,
@@ -86,6 +97,9 @@ class Event extends Model
             'max_anggota' => $this->max_anggota,
             'status' => $this->status,
             'alasan_penolakan' => $this->alasan_penolakan,
+            'alasan_pembatalan' => $this->alasan_pembatalan,
+            'dibatalkan_at' => $this->dibatalkan_at ? \Illuminate\Support\Carbon::parse($this->dibatalkan_at)->toIso8601String() : null,
+            'jenis_tiket' => $this->jenisTiket->map->toApiArray()->values(),
             'organizer' => [
                 'id' => $this->organizer_id,
                 'nama' => $this->organizer?->nama,
