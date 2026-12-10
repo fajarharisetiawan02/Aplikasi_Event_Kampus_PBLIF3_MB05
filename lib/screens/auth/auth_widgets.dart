@@ -30,7 +30,7 @@ class AuthJudul extends StatelessWidget {
       children: [
         Text(
           judul,
-          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.textDark),
+          style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.textDark),
         ),
         const SizedBox(height: 8),
         Container(
@@ -44,7 +44,7 @@ class AuthJudul extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           sub,
-          style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.textMuted),
+          style: TextStyle(fontSize: 14, height: 1.45, color: AppColors.textMuted),
         ),
       ],
     );

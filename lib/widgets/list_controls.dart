@@ -62,7 +62,7 @@ class ChoicePill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           decoration: BoxDecoration(
-            color: selected ? AppColors.primaryBlue : Colors.white,
+            color: selected ? AppColors.primaryBlue : AppColors.surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: selected ? AppColors.primaryBlue : AppColors.infoSoft),
           ),
@@ -95,13 +95,13 @@ class SelectorBox extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.divider),
         ),
         child: Row(
           children: [
-            const Icon(Icons.event_note_outlined, size: 16, color: AppColors.primaryBlue),
+            Icon(Icons.event_note_outlined, size: 16, color: AppColors.primaryBlue),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -111,7 +111,7 @@ class SelectorBox extends StatelessWidget {
                 style: AppText.itemTitle,
               ),
             ),
-            const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: AppColors.textMuted),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: AppColors.textMuted),
           ],
         ),
       ),

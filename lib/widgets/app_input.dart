@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../utils/app_colors.dart';
+import '../utils/app_palette.dart';
 
 OutlineInputBorder _garis(Color warna, [double tebal = 1]) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
@@ -7,26 +7,26 @@ OutlineInputBorder _garis(Color warna, [double tebal = 1]) => OutlineInputBorder
     );
 
 // Gaya kolom isian untuk seluruh aplikasi. Dipasang di tema (app_theme.dart),
-// jadi TextField biasa pun sudah ikut tampil seragam.
-InputDecorationTheme appInputTheme() {
+// jadi TextField biasa pun sudah ikut tampil seragam di mode terang maupun gelap.
+InputDecorationTheme appInputTheme([AppPalette p = AppPalette.terang]) {
   return InputDecorationTheme(
     filled: true,
-    fillColor: Colors.white,
+    fillColor: p.surface,
     isDense: false,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-    labelStyle: const TextStyle(fontSize: 14, color: AppColors.textMuted),
-    floatingLabelStyle: const TextStyle(fontSize: 14, color: AppColors.primaryBlue),
-    hintStyle: const TextStyle(fontSize: 14, color: AppColors.textHint),
-    errorStyle: const TextStyle(fontSize: 12, color: AppColors.danger),
+    labelStyle: TextStyle(fontSize: 14, color: p.textMuted),
+    floatingLabelStyle: TextStyle(fontSize: 14, color: p.primaryBlue),
+    hintStyle: TextStyle(fontSize: 14, color: p.textHint),
+    errorStyle: TextStyle(fontSize: 12, color: p.danger),
     prefixIconColor: WidgetStateColor.resolveWith(
-      (s) => s.contains(WidgetState.focused) ? AppColors.primaryBlue : AppColors.textHint,
+      (s) => s.contains(WidgetState.focused) ? p.primaryBlue : p.textHint,
     ),
-    border: _garis(AppColors.border),
-    enabledBorder: _garis(AppColors.border),
-    disabledBorder: _garis(AppColors.divider),
-    focusedBorder: _garis(AppColors.primaryBlue, 1.6),
-    errorBorder: _garis(AppColors.danger),
-    focusedErrorBorder: _garis(AppColors.danger, 1.6),
+    border: _garis(p.border),
+    enabledBorder: _garis(p.border),
+    disabledBorder: _garis(p.divider),
+    focusedBorder: _garis(p.primaryBlue, 1.6),
+    errorBorder: _garis(p.danger),
+    focusedErrorBorder: _garis(p.danger, 1.6),
   );
 }
 

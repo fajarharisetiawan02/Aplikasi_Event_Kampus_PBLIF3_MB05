@@ -47,7 +47,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_agreeToTerms) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Kamu harus menyetujui Syarat & Ketentuan terlebih dahulu'),
           backgroundColor: AppColors.danger,
         ),
@@ -101,7 +101,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget _indikatorPassword() {
     final k = _kekuatan(_passwordController.text);
     if (k == 0) return const SizedBox.shrink();
-    const warna = [AppColors.danger, Color(0xFFF59E0B), AppColors.success];
+    final warna = [AppColors.danger, Color(0xFFF59E0B), AppColors.success];
     const teks = ['Lemah', 'Sedang', 'Kuat'];
 
     return Padding(
@@ -142,13 +142,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.infoSoft, AppColors.background, Colors.white],
+            colors: AppColors.gradasiLatar,
             stops: [0.0, 0.45, 1.0],
           ),
         ),
@@ -162,7 +162,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 offset: const Offset(-12, 0),
                 child: IconButton(
                   onPressed: () => Navigator.maybePop(context),
-                  icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textDark),
+                  icon: Icon(Icons.arrow_back_rounded, color: AppColors.textDark),
                   tooltip: 'Kembali',
                 ),
               ),
@@ -178,12 +178,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: AppColors.infoSoft),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.primaryBlue.withValues(alpha: 0.08),
+                      color: AppColors.cahaya(AppColors.primaryBlue, 0.08),
                       blurRadius: 18,
                       offset: const Offset(0, 6),
                     ),

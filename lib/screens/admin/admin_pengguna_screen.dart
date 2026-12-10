@@ -95,7 +95,7 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Nonaktifkan', style: TextStyle(color: AppColors.dangerDark)),
+              child: Text('Nonaktifkan', style: TextStyle(color: AppColors.dangerDark)),
             ),
           ],
         ),
@@ -187,13 +187,13 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
   Widget _badgeRole(String role) {
     switch (role) {
       case 'Admin':
-        return const AdminBadge(teks: 'Admin', latar: AppColors.divider, warna: adminNavy);
+        return AdminBadge(teks: 'Admin', latar: AppColors.divider, warna: adminAksen);
       case 'Penyelenggara':
-        return const AdminBadge.biru('Penyelenggara');
+        return AdminBadge.biru('Penyelenggara');
       case 'Panitia':
-        return const AdminBadge.kuning('Panitia');
+        return AdminBadge.kuning('Panitia');
       default:
-        return const AdminBadge.abu('Mahasiswa');
+        return AdminBadge.abu('Mahasiswa');
     }
   }
 
@@ -235,13 +235,13 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
             ),
           ],
         ),
-        Text(user['hp'] as String, style: const TextStyle(fontSize: 13, color: AppColors.textDark)),
+        Text(user['hp'] as String, style: TextStyle(fontSize: 13, color: AppColors.textDark)),
         _badgeRole(user['role'] as String),
-        aktif ? const AdminBadge.hijau('Aktif') : const AdminBadge.abu('Nonaktif'),
+        aktif ? AdminBadge.hijau('Aktif') : AdminBadge.abu('Nonaktif'),
         // Data lengkap sudah ada di tabel, jadi aksinya hanya mengaktifkan atau menonaktifkan akun.
         // Akun admin tidak bisa dinonaktifkan dari sini.
         if (user['role'] == 'Admin')
-          const Text('-', style: AppText.small)
+          Text('-', style: AppText.small)
         else
           AdminTombolAksi(
             label: aktif ? 'Nonaktifkan' : 'Aktifkan',
@@ -264,19 +264,19 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
     final hal = _hal >= jumlahHal ? jumlahHal - 1 : _hal;
     final users = semua.skip(hal * _perHal).take(_perHal).toList();
 
-    return AdminHalaman(
-      children: [
+    return AdminHalamanDuaKolom(
+      atas: [
         if (_galat != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Row(
               children: [
-                Expanded(child: Text(_galat!, style: const TextStyle(color: AppColors.danger, fontSize: 13))),
+                Expanded(child: Text(_galat!, style: TextStyle(color: AppColors.danger, fontSize: 13))),
                 TextButton(onPressed: _muat, child: const Text('Coba lagi')),
               ],
             ),
           ),
-        AdminDuaKolom(
+      ],
           rail: (horizontal) => AdminDaftarStatus(
             horizontal: horizontal,
             item: [for (final r in _daftarRole) AdminStatusItem(r, _hitungRole(r))],
@@ -332,8 +332,6 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
             ),
             paging: AdminPaging(halaman: hal, jumlah: jumlahHal, onPilih: (i) => setState(() => _hal = i)),
           ),
-        ),
-      ],
     );
   }
 }

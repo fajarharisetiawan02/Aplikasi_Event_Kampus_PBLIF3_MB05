@@ -69,7 +69,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         t,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
       ),
     );
   }
@@ -82,7 +82,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Masuk sebagai Admin',
             style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.textDark),
           ),
@@ -96,7 +96,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Kelola event, pengajuan, dan pengguna kampus.',
             style: TextStyle(fontSize: 14, height: 1.4, color: adminAbu),
           ),
@@ -142,18 +142,18 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFDECEC),
+                color: AppColors.dangerSoft,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.error_outline_rounded, size: 18, color: Color(0xFF991B1B)),
+                  Icon(Icons.error_outline_rounded, size: 18, color: AppColors.dangerDark),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _galat!,
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF991B1B)),
+                      style: TextStyle(fontSize: 12, color: AppColors.dangerDark),
                     ),
                   ),
                 ],
@@ -184,7 +184,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const Row(
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
@@ -217,8 +217,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           Container(
             height: 80,
             padding: const EdgeInsets.symmetric(horizontal: 24),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
               border: Border(bottom: BorderSide(color: adminGaris)),
             ),
             child: Center(
@@ -228,7 +228,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   children: [
                     Image.asset('assets/images/logo.png', height: 56),
                     const Spacer(),
-                    const AdminBadge.biru('Khusus admin'),
+                    AdminBadge.biru('Khusus admin'),
                   ],
                 ),
               ),
@@ -243,7 +243,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 final kartu = Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
@@ -305,14 +305,14 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           Container(
             height: 64,
             padding: const EdgeInsets.symmetric(horizontal: 24),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
               border: Border(top: BorderSide(color: adminGaris)),
             ),
             child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: lebarIsi),
-                child: const Row(
+                child: Row(
                   children: [
                     Expanded(
                       child: Text(
