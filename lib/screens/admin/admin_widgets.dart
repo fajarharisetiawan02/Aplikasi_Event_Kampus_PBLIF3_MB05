@@ -1142,7 +1142,9 @@ class _BarisTabelState extends State<_BarisTabel> {
             : AppColors.surface);
     final garis = b.sorot ? AppColors.accentOrange : (_hover ? AppColors.primaryBlue : Colors.transparent);
 
+    // Key mengikuti tema: saat ganti mode, baris langsung berwarna baru tanpa transisi (tidak ada efek menyapu).
     final isi = AnimatedContainer(
+      key: ValueKey(gelap),
       duration: const Duration(milliseconds: 120),
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
       decoration: BoxDecoration(
@@ -1326,6 +1328,7 @@ class AdminTombolAksi extends StatelessWidget {
   final VoidCallback onTap;
   final double? lebar;
   final IconData? ikon; // kalau kosong, ikon mengikuti jenis tombol
+  final Widget? ikonKustom; // ikon berupa widget (misalnya FaIcon dari Font Awesome), didahulukan dari [ikon]
 
   const AdminTombolAksi({
     super.key,
@@ -1334,6 +1337,7 @@ class AdminTombolAksi extends StatelessWidget {
     required this.onTap,
     this.lebar,
     this.ikon,
+    this.ikonKustom,
   });
 
   // Lebar tetap per jenis supaya tombol di semua baris sejajar.
@@ -1378,7 +1382,7 @@ class AdminTombolAksi extends StatelessWidget {
         width: lebar ?? _lebarBawaan,
         child: OutlinedButton.icon(
           onPressed: onTap,
-          icon: Icon(_ikon, size: 15),
+          icon: ikonKustom ?? Icon(_ikon, size: 15),
           iconAlignment: IconAlignment.start,
           label: Text(label, style: gaya),
           style: ButtonStyle(
@@ -1404,7 +1408,7 @@ class AdminTombolAksi extends StatelessWidget {
       width: lebar ?? _lebarBawaan,
       child: ElevatedButton.icon(
         onPressed: onTap,
-        icon: Icon(_ikon, size: 15),
+        icon: ikonKustom ?? Icon(_ikon, size: 15),
         iconAlignment: IconAlignment.start,
         label: Text(label, style: gaya),
         style: ElevatedButton.styleFrom(
@@ -1759,6 +1763,7 @@ class AdminTombolTema extends StatelessWidget {
     return Tooltip(
       message: label,
       child: Material(
+        animationDuration: Duration.zero, // warna berganti serempak dengan tema, tanpa memudar
         // Segmen aktif lebih terang daripada kapsulnya, di mode terang maupun gelap.
         color: aktif
             ? (AppPalette.aktif == AppPalette.gelap ? AppColors.border : AppColors.surface)

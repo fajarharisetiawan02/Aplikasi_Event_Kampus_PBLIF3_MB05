@@ -39,8 +39,16 @@ class AdminApp extends StatelessWidget {
   // DM Sans (dibundel); kalau ada huruf yang tidak tersedia, jatuh ke Inter.
   // Teks dibuat rapat seperti web, selebihnya memakai tema yang sama dengan aplikasi mobile.
   ThemeData _sesuaikan(ThemeData tema) {
+    // Tombol memudarkan warnanya 200 ms saat tema berganti; dimatikan supaya langsung berganti.
+    ButtonStyle tanpaAnimasi(ButtonStyle? gaya) => (gaya ?? const ButtonStyle()).copyWith(animationDuration: Duration.zero);
+
     final dasar = tema.copyWith(
       textTheme: tema.textTheme.apply(fontFamilyFallback: const ['Inter']),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: tanpaAnimasi(tema.elevatedButtonTheme.style)),
+      filledButtonTheme: FilledButtonThemeData(style: tanpaAnimasi(tema.filledButtonTheme.style)),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: tanpaAnimasi(tema.outlinedButtonTheme.style)),
+      textButtonTheme: TextButtonThemeData(style: tanpaAnimasi(tema.textButtonTheme.style)),
+      iconButtonTheme: IconButtonThemeData(style: tanpaAnimasi(tema.iconButtonTheme.style)),
     );
     return dasar.copyWith(textTheme: _rapat(dasar.textTheme));
   }

@@ -5,11 +5,17 @@ import '../../services/auth_service.dart';
 import '../../utils/admin_store.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_palette.dart';
+import '../../utils/event_categories.dart';
+import '../../utils/notifikasi_store.dart';
+import '../../widgets/notifikasi_widgets.dart';
 import 'admin_beranda_screen.dart';
 import 'admin_event_screen.dart';
+import 'admin_kategori_screen.dart';
+import 'admin_laporan_screen.dart';
 import 'admin_login_screen.dart';
 import 'admin_pengajuan_screen.dart';
 import 'admin_pengguna_screen.dart';
+import 'admin_profil_screen.dart';
 import 'admin_widgets.dart';
 
 // Kerangka admin: sidebar navy setinggi layar di kiri, lalu topbar putih
@@ -50,6 +56,8 @@ class _AdminShellState extends State<AdminShell> {
     }).catchError((Object e) {
       if (mounted) adminPesan(context, 'Pengajuan gagal dimuat. Coba muat ulang halaman.', galat: true);
     });
+    NotifikasiStore.mulai();
+    muatKategori(); // dipakai filter di Laporan dan Event; gagal pun daftar bawaan tetap ada
     muatPengguna().catchError((Object _) {}); // angka di Beranda; kalau gagal, halaman Pengguna menampilkan galatnya
     _segarOtomatis = Timer.periodic(_jedaSegar, (_) => _segarkan());
   }
@@ -57,6 +65,7 @@ class _AdminShellState extends State<AdminShell> {
   @override
   void dispose() {
     _segarOtomatis?.cancel();
+    NotifikasiStore.berhenti();
     super.dispose();
   }
 
@@ -81,8 +90,16 @@ class _AdminShellState extends State<AdminShell> {
     (Icons.home_outlined, 'Beranda', 'Beranda', 'Ringkasan platform EventIn'),
     (Icons.how_to_reg_outlined, 'Pengajuan', 'Pengajuan', 'Tinjau pengguna yang ingin membuat event'),
     (Icons.event_note_outlined, 'Event', 'Event', 'Tinjau dan kelola event kampus'),
+    (Icons.category_outlined, 'Kategori', 'Kategori', 'Atur kategori yang bisa dipilih penyelenggara'),
     (Icons.people_outline_rounded, 'Pengguna', 'Pengguna', 'Kelola akun mahasiswa, penyelenggara, dan admin'),
+    (Icons.assessment_outlined, 'Laporan', 'Laporan', 'Rekap event, tiket terjual, dan pendapatan'),
+    // Halaman tanpa menu di sidebar: dibuka dari menu akun di topbar.
+    (Icons.person_outline_rounded, 'Profil', 'Profil', 'Kelola informasi akun dan kata sandi'),
   ];
+
+  // Menu yang tampil di sidebar; entri setelahnya hanya halaman.
+  static const _halamanProfil = 6;
+  static const _jumlahMenuSidebar = 6;
 
   Future<void> _keluar() async {
     await AuthService.logout();
@@ -225,6 +242,7 @@ class _AdminShellState extends State<AdminShell> {
               child: Stack(
                 children: [
                   // Kapsul putih penanda menu aktif: bergeser halus ke menu yang dipilih.
+                  if (_index < _jumlahMenuSidebar)
                   AnimatedPositioned(
                     duration: MediaQuery.of(context).disableAnimations
                         ? Duration.zero
@@ -244,7 +262,7 @@ class _AdminShellState extends State<AdminShell> {
                       _grup('Utama'),
                       _item(0, drawer),
                       _grup('Kelola'),
-                      for (var i = 1; i < _menu.length; i++) _item(i, drawer),
+                      for (var i = 1; i < _jumlahMenuSidebar; i++) _item(i, drawer),
                     ],
                   ),
                 ],
@@ -291,48 +309,116 @@ class _AdminShellState extends State<AdminShell> {
   }
 
   // ---------- topbar ----------
-  // Lonceng hanya tampilan: menunjukkan jumlah pengajuan yang menunggu.
-  // Belum bisa diklik, karena fitur notifikasi dibuat nanti.
+  // Lonceng notifikasi: badge berisi jumlah yang belum dibaca, ketuk untuk membuka panel.
   Widget _lonceng() {
-    return ValueListenableBuilder<List<Pengajuan>>(
-      valueListenable: daftarPengajuan,
-      builder: (_, data, _) {
-        final n = _menunggu(data);
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
+    return LencanaNotifikasi(
+      child: Tooltip(
+        message: 'Notifikasi',
+        child: Material(
+          color: AppColors.surfaceMuted,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: _bukaNotifikasi,
+            child: SizedBox(
               width: 38,
               height: 38,
-              decoration: BoxDecoration(
-                color: AppColors.surfaceMuted,
-                borderRadius: BorderRadius.circular(12),
-              ),
               child: Icon(Icons.notifications_rounded, size: 19, color: AppColors.primaryBlue),
             ),
-            if (n > 0)
-              Positioned(
-                top: -5,
-                right: -5,
-                child: Container(
-                  constraints: const BoxConstraints(minWidth: 19, minHeight: 19),
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444),
-                    shape: n > 9 ? BoxShape.rectangle : BoxShape.circle,
-                    borderRadius: n > 9 ? BorderRadius.circular(10) : null,
-                    border: Border.all(color: Colors.white, width: 1.5),
-                  ),
-                  child: Text(
-                    n > 99 ? '99+' : '$n',
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Panel notifikasi muncul di bawah lonceng, di pojok kanan atas.
+  void _bukaNotifikasi() {
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Tutup notifikasi',
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 120),
+      transitionBuilder: (_, animasi, _, anak) => FadeTransition(opacity: animasi, child: anak),
+      pageBuilder: (ctx, _, _) {
+        final layar = MediaQuery.of(ctx).size;
+        final lebar = layar.width - 32 < 400 ? layar.width - 32 : 400.0;
+        final sisa = layar.height - _tinggiTopbar - 24;
+        final tinggi = sisa < 440 ? sisa : 440.0; // tidak setinggi layar, isi yang panjang di-scroll
+
+        return Align(
+          alignment: Alignment.topRight,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, _tinggiTopbar - 10, 20, 0),
+            child: Material(
+              color: AppColors.surface,
+              elevation: 12,
+              shadowColor: Colors.black45,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: adminGaris),
+              ),
+              child: SizedBox(
+                width: lebar,
+                height: tinggi,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 8, 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Notifikasi',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Tutup',
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: Icon(Icons.close_rounded, size: 20, color: AppColors.textBody),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: NotifikasiDaftar(
+                        sentuh: false,
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                        onBuka: (n) {
+                          if (n.untukPengajuanAdmin) {
+                            Navigator.pop(ctx);
+                            _pilih(1);
+                          } else if (n.untukEventAdmin) {
+                            Navigator.pop(ctx);
+                            _pilih(2);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
-          ],
+            ),
+          ),
         );
       },
+    ).then((_) => NotifikasiStore.muat());
+  }
+
+  PopupMenuItem<String> _itemMenuAkun(String nilai, IconData ikon, String teks) {
+    return PopupMenuItem<String>(
+      value: nilai,
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Icon(ikon, size: 18, color: AppColors.textBody),
+          const SizedBox(width: 10),
+          Text(teks, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+        ],
+      ),
     );
   }
 
@@ -353,6 +439,7 @@ class _AdminShellState extends State<AdminShell> {
         side: BorderSide(color: adminGaris),
       ),
       onSelected: (v) {
+        if (v == 'profil') _pilih(_halamanProfil);
         if (v == 'keluar') _keluar();
       },
       itemBuilder: (_) => [
@@ -396,6 +483,8 @@ class _AdminShellState extends State<AdminShell> {
             ],
           ),
         ),
+        const PopupMenuDivider(),
+        _itemMenuAkun('profil', Icons.person_outline_rounded, 'Profil'),
         const PopupMenuDivider(),
         PopupMenuItem<String>(
           value: 'keluar',
@@ -494,7 +583,10 @@ class _AdminShellState extends State<AdminShell> {
       ),
       const AdminPengajuanScreen(),
       const AdminEventScreen(),
+      const AdminKategoriScreen(),
       const AdminPenggunaScreen(),
+      const AdminLaporanScreen(),
+      AdminProfilScreen(onProfilDiubah: () => setState(() {})),
     ];
 
     return LayoutBuilder(
@@ -509,8 +601,12 @@ class _AdminShellState extends State<AdminShell> {
         );
 
         if (lebar) {
-          return Scaffold(
-            backgroundColor: _latar,
+          // Latar digambar di luar Scaffold: Scaffold memudarkan warnanya 200 ms saat tema berganti,
+          // sehingga terlihat "lintasan putih" sebelum benar-benar gelap.
+          return ColoredBox(
+            color: _latar,
+            child: Scaffold(
+            backgroundColor: Colors.transparent,
             body: Row(
               children: [
                 _sidebar(drawer: false),
@@ -525,13 +621,17 @@ class _AdminShellState extends State<AdminShell> {
                 ),
               ],
             ),
+            ),
           );
         }
 
-        return Scaffold(
-          backgroundColor: _latar,
+        return ColoredBox(
+          color: _latar,
+          child: Scaffold(
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
-            backgroundColor: AppColors.surface,
+            backgroundColor: Colors.transparent,
+            flexibleSpace: ColoredBox(color: AppColors.surface),
             foregroundColor: AppColors.textDark,
             elevation: 0,
             scrolledUnderElevation: 0,
@@ -553,6 +653,7 @@ class _AdminShellState extends State<AdminShell> {
               Expanded(child: isi),
               const AdminFooter(),
             ],
+          ),
           ),
         );
       },
