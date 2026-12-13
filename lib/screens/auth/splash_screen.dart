@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'onboarding_screen.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/event_categories.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -42,6 +43,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
+    muatKategori(); // daftar kategori dari server, siap sebelum beranda tampil
     // Mulai setelah frame pertama tergambar + jeda singkat, supaya logo terlihat
     // sama dengan layar bawaan dulu, lalu membesar dengan mulus (bukan loncat).
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -113,7 +115,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                 opacity: _logoMuncul,
                 child: ScaleTransition(
                   scale: _logoSkala,
-                  child: Image.asset('assets/images/logo.png', width: 170, height: 170),
+                  child: Image.asset(
+                    AppColors.modeGelap ? 'assets/images/logo_mode_gelap.png' : 'assets/images/logo.png',
+                    width: 150,
+                  ),
                 ),
               ),
               const SizedBox(height: 14),

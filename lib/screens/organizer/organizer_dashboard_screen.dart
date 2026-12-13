@@ -9,6 +9,10 @@ import '../../utils/app_colors.dart';
 import '../../widgets/event_image.dart';
 import '../../utils/app_text.dart';
 import 'organizer_event_detail_screen.dart';
+import '../../models/notifikasi_model.dart';
+import '../../utils/notifikasi_store.dart';
+import '../../widgets/notifikasi_widgets.dart';
+import '../user/notifikasi_screen.dart';
 
 class OrganizerDashboardScreen extends StatefulWidget {
   final VoidCallback onOpenEvent;
@@ -45,6 +49,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    NotifikasiStore.mulai();
     _muat();
     _timer = Timer.periodic(_jedaSegar, (_) {
       if (mounted) _muat(diam: true);
@@ -54,6 +59,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    NotifikasiStore.berhenti();
     super.dispose();
   }
 
@@ -238,22 +244,67 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   // =========================
 
   Widget _header(String nama) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Text(
-          'Dashboard penyelenggara',
-          style: AppText.caption,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Dashboard penyelenggara',
+                style: AppText.caption,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                nama,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.pageTitle,
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          nama,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppText.pageTitle,
+        const SizedBox(width: 12),
+        LencanaNotifikasi(
+          child: Material(
+            color: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: AppColors.divider),
+            ),
+            child: InkWell(
+              customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              onTap: _bukaNotifikasi,
+              child: SizedBox(
+                width: 42,
+                height: 42,
+                child: Icon(Icons.notifications_none_rounded, color: AppColors.primaryBlue),
+              ),
+            ),
+          ),
         ),
       ],
     );
+  }
+
+  void _bukaNotifikasi() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => NotifikasiScreen(onNavigasi: _dariNotifikasi)),
+    ).then((_) => NotifikasiStore.muat());
+  }
+
+  // Event disetujui, ditolak, atau dibatalkan membuka tab Event; pendaftar dan pembayaran membuka tab Peserta.
+  bool _dariNotifikasi(Notifikasi n) {
+    if (n.untukEventPenyelenggara) {
+      widget.onOpenEvent();
+      return true;
+    }
+    if (n.untukPeserta) {
+      widget.onOpenPeserta();
+      return true;
+    }
+    return false;
   }
 
   Widget _gagalMemuat() {

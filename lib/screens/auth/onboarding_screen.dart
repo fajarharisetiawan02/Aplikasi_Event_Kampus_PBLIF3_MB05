@@ -96,7 +96,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Image.asset('assets/images/logo.png', width: 44, height: 44),
+                  Image.asset('assets/images/logo_ikon.png', width: 34, height: 34),
                   // Di halaman terakhir sudah ada tombol Mulai, jadi Lewati disembunyikan.
                   Visibility(
                     visible: !isLastPage,

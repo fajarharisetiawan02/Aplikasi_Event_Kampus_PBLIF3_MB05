@@ -61,20 +61,51 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
   }
 
-  InputDecoration _dekor(String hint, IconData ikon, {Widget? akhir}) =>
-      appInput(hint: hint, icon: ikon, suffix: akhir);
+  // Kolom isian: biru sangat muda di mode terang, biru gelap keabu-abuan di mode gelap,
+  // dengan sudut yang sama dengan tombol Masuk.
+  Color get _isiKolom => AppColors.modeGelap
+      ? const Color(0xFF17223A)
+      : Color.alphaBlend(AppColors.primaryBlue.withValues(alpha: 0.07), AppColors.surface);
+
+  OutlineInputBorder _garis(Color warna, [double tebal = 1]) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: warna, width: tebal),
+      );
+
+  InputDecoration _dekor(String hint, IconData ikon, {Widget? akhir}) {
+    final gelap = AppColors.modeGelap;
+    final garis = gelap ? const Color(0xFF2B3B5E) : AppColors.border;
+
+    return appInput(hint: hint, icon: ikon, suffix: akhir, isi: _isiKolom).copyWith(
+      hintStyle: TextStyle(fontSize: 14.5, color: gelap ? const Color(0xFF8FA0BF) : const Color(0xFF66758C)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      border: _garis(garis),
+      enabledBorder: _garis(garis),
+      focusedBorder: _garis(AppColors.primaryBlue, 1.6),
+      errorBorder: _garis(AppColors.danger),
+      focusedErrorBorder: _garis(AppColors.danger, 1.6),
+    );
+  }
 
   Widget _label(String t) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         t,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
       ),
     );
   }
 
-  // Bagian form: judul, dua kolom isian, tombol, dan catatan.
+  Widget _logo() {
+    return Image.asset(
+      AppColors.modeGelap ? 'assets/images/logo_mode_gelap.png' : 'assets/images/logo.png',
+      height: 84,
+      alignment: Alignment.centerLeft,
+    );
+  }
+
+  // Satu blok di tengah panel kanan: logo, sambutan, form, dan tombol masuk.
   Widget _formulir() {
     return Form(
       key: _formKey,
@@ -82,25 +113,27 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _logo(),
+          const SizedBox(height: 28),
           Text(
-            'Masuk sebagai Admin',
-            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.textDark),
+            'Masuk ke Panel Admin',
+            style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, height: 1.15, color: AppColors.textDark),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Container(
-            width: 36,
+            width: 40,
             height: 4,
             decoration: BoxDecoration(
               color: AppColors.accentYellow,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Text(
-            'Kelola event, pengajuan, dan pengguna kampus.',
-            style: TextStyle(fontSize: 14, height: 1.4, color: adminAbu),
+            'Masuk dengan akun admin untuk mengelola event, pengajuan penyelenggara, dan pengguna kampus.',
+            style: TextStyle(fontSize: 14.5, height: 1.55, color: adminAbu),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 32),
           _label('Email'),
           TextFormField(
             controller: _email,
@@ -116,7 +149,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               return null;
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           _label('Kata sandi'),
           TextFormField(
             controller: _sandi,
@@ -125,6 +158,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               'Kata sandi Anda',
               Icons.lock_outline_rounded,
               akhir: IconButton(
+                tooltip: _lihat ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi',
                 icon: Icon(
                   _lihat ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                   size: 20,
@@ -137,7 +171,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             validator: (v) => (v ?? '').isEmpty ? 'Kata sandi wajib diisi' : null,
           ),
           if (_galat != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
@@ -153,17 +187,17 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   Expanded(
                     child: Text(
                       _galat!,
-                      style: TextStyle(fontSize: 12, color: AppColors.dangerDark),
+                      style: TextStyle(fontSize: 12.5, color: AppColors.dangerDark),
                     ),
                   ),
                 ],
               ),
             ),
           ],
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: 58,
             child: ElevatedButton(
               onPressed: _memproses ? null : _masuk,
               style: ElevatedButton.styleFrom(
@@ -172,30 +206,30 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 disabledBackgroundColor: AppColors.primaryBlue.withValues(alpha: 0.6),
                 disabledForegroundColor: Colors.white,
                 elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               child: _memproses
                   ? const SizedBox(
-                      width: 20,
-                      height: 20,
+                      width: 22,
+                      height: 22,
                       child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
                     )
-                  : const Text('Masuk', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  : const Text('Masuk', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: EdgeInsets.only(top: 1),
-                child: Icon(Icons.info_outline_rounded, size: 14, color: adminAbu),
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(Icons.info_outline_rounded, size: 15, color: adminAbu),
               ),
-              SizedBox(width: 6),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Lupa kata sandi? Hubungi tim pengembang EventIn.',
-                  style: TextStyle(fontSize: 12, color: adminAbu),
+                  style: TextStyle(fontSize: 12.5, color: adminAbu),
                 ),
               ),
             ],
@@ -205,131 +239,70 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     );
   }
 
+  // ---------- tata letak ----------
+  // Kedua panel memakai satu warna yang sama dengan latar gambar, supaya ilustrasi menyatu
+  // tanpa garis batas: putih di mode terang, #0E1628 di mode gelap.
+  Color get _latar => AppColors.modeGelap ? const Color(0xFF0E1628) : Colors.white;
+
+  // Panel ilustrasi: versi terang di mode terang, versi gelap di mode gelap.
+  // Kedua gambar punya posisi elemen yang sama.
+  Widget _ilustrasi() {
+    final gelap = AppColors.modeGelap;
+
+    return Container(
+      color: _latar,
+      padding: const EdgeInsets.all(40),
+      child: Center(
+        child: Image.asset(
+          gelap ? 'assets/images/admin_login_ilustrasi_gelap.png' : 'assets/images/admin_login_ilustrasi.png',
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+      ),
+    );
+  }
+
+  Widget _panelForm() {
+    return Container(
+      color: _latar,
+      padding: const EdgeInsets.fromLTRB(32, 24, 32, 20),
+      child: Column(
+        children: [
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: SizedBox(width: double.infinity, child: _formulir()),
+                ),
+              ),
+            ),
+          ),
+          Text('© 2026 EventIn', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: adminAbu)),
+          const SizedBox(height: 6),
+          Text('Panel Admin  ·  Versi 1.0', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: adminAbu)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Lebar isi bilah atas/bawah disamakan dengan kartu agar sejajar.
-    final lebarIsi = MediaQuery.of(context).size.width >= 860 ? 1080.0 : 440.0;
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          // Bilah atas: logo di kiri, penanda khusus admin di kanan.
-          Container(
-            height: 80,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              border: Border(bottom: BorderSide(color: adminGaris)),
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: lebarIsi),
-                child: Row(
-                  children: [
-                    Image.asset('assets/images/logo.png', height: 56),
-                    const Spacer(),
-                    AdminBadge.biru('Khusus admin'),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, c) {
-                final lebar = c.maxWidth >= 860;
-                final tinggiKartu = (c.maxHeight - 48).clamp(540.0, 620.0).toDouble();
+      backgroundColor: _latar,
+      body: LayoutBuilder(
+        builder: (context, c) {
+          // Layar lebar: ilustrasi di kiri, form di kanan. Layar sempit: form saja.
+          if (c.maxWidth < 900) return _panelForm();
 
-                final kartu = Container(
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryBlue.withValues(alpha: 0.10),
-                        blurRadius: 40,
-                        offset: const Offset(0, 16),
-                      ),
-                    ],
-                  ),
-                  child: lebar
-                      ? SizedBox(
-                          height: tinggiKartu,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                flex: 1,
-                                child: Center(
-                                  child: SingleChildScrollView(
-                                    padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 32),
-                                    child: _formulir(),
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                flex: 1,
-                                child: SizedBox.expand(
-                                  child: Image.asset(
-                                    'assets/images/admin_login.jpg',
-                                    fit: BoxFit.cover,
-                                    alignment: const Alignment(0.6, 0),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : Padding(
-                          padding: const EdgeInsets.all(28),
-                          child: _formulir(),
-                        ),
-                );
-
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: c.maxHeight - 48),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: lebar ? 1080 : 440),
-                        child: kartu,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          // Bilah bawah: sepadan dengan bilah atas.
-          Container(
-            height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              border: Border(top: BorderSide(color: adminGaris)),
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: lebarIsi),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '© 2026 EventIn',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: adminAbu),
-                      ),
-                    ),
-                    SizedBox(width: 16),
-                    Text('Panel Admin  ·  Versi 1.0', style: TextStyle(fontSize: 12, color: adminAbu)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+          return Row(
+            children: [
+              Expanded(child: _ilustrasi()),
+              Expanded(child: _panelForm()),
+            ],
+          );
+        },
       ),
     );
   }

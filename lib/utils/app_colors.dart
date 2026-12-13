@@ -30,6 +30,9 @@ class AppColors {
   static Color get infoSoft => AppPalette.aktif.infoSoft; // latar biru muda
   static Color get shadow => AppPalette.aktif.shadow; // bayangan kartu
 
+  // True kalau mode gelap sedang aktif. Dipakai untuk memilih logo yang tulisannya putih.
+  static bool get modeGelap => identical(AppPalette.aktif, AppPalette.gelap);
+
   // Bayangan berwarna (cahaya). Di mode gelap dihilangkan karena terlihat seperti menyala.
   static Color cahaya(Color warna, double alpha) =>
       identical(AppPalette.aktif, AppPalette.gelap) ? Colors.transparent : warna.withValues(alpha: alpha);

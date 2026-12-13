@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Notifikasi;
 use App\Models\Panitia;
 use App\Models\PengajuanPenyelenggara;
 use App\Models\Registration;
@@ -47,6 +48,9 @@ class PengajuanPenyelenggaraController extends Controller
         $pengajuan = new PengajuanPenyelenggara($data);
         $pengajuan->user_id = $user->id;
         $pengajuan->save();
+
+        Notifikasi::kirimKeAdmin('pengajuan_baru', 'Pengajuan penyelenggara baru',
+            "{$user->nama} mengajukan diri untuk {$pengajuan->organisasi}.", ['pengajuan_id' => $pengajuan->id]);
 
         return response()->json([
             'message' => 'Pengajuan terkirim. Admin akan memeriksanya.',
@@ -119,6 +123,9 @@ class PengajuanPenyelenggaraController extends Controller
             $this->putuskan($pengajuan, 'disetujui', $request->user(), null);
         });
 
+        Notifikasi::kirim($pemohon, 'pengajuan_disetujui', 'Pengajuan disetujui',
+            'Akunmu kini bisa membuat event. Masuk ulang untuk membuka mode penyelenggara.', ['pengajuan_id' => $pengajuan->id]);
+
         return response()->json([
             'message' => $pemohon->nama . ' kini menjadi penyelenggara.',
             'data' => $pengajuan->fresh('user')->toApiArray(true),
@@ -139,6 +146,9 @@ class PengajuanPenyelenggaraController extends Controller
         }
 
         $this->putuskan($pengajuan, 'ditolak', $request->user(), $data['alasan']);
+
+        Notifikasi::kirim($pengajuan->user_id, 'pengajuan_ditolak', 'Pengajuan ditolak',
+            "Pengajuan penyelenggaramu ditolak. Alasan: {$data['alasan']}", ['pengajuan_id' => $pengajuan->id]);
 
         return response()->json([
             'message' => 'Pengajuan ditolak.',
@@ -174,6 +184,9 @@ class PengajuanPenyelenggaraController extends Controller
                 $p->user->tokens()->delete();
             }
         });
+
+        Notifikasi::kirim($pemohon, 'akses_dicabut', 'Akses penyelenggara dicabut',
+            "Akses penyelenggaramu dicabut. Alasan: {$data['alasan']}", ['pengajuan_id' => $pengajuan->id]);
 
         return response()->json([
             'message' => $pemohon->nama . ' kembali menjadi mahasiswa biasa.',

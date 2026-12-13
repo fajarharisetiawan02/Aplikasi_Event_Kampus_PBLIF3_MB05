@@ -25,7 +25,7 @@ class ExploreScreen extends StatefulWidget {
 class _ExploreScreenState extends State<ExploreScreen> {
   String selectedCategory = 'Semua';
 
-  final List<String> categories = ['Semua', ...eventCategoryNames];
+  List<String> get categories => ['Semua', ...eventCategoryNames];
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
@@ -41,6 +41,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final awal = widget.kategoriAwal;
     if (awal != null && categories.contains(awal)) selectedCategory = awal;
     _loadEvents();
+    daftarKategori.addListener(_kategoriBerubah);
+    muatKategori();
     // ikon cari berubah warna saat kolom aktif
     _searchFocus.addListener(() {
       if (mounted) setState(() {});
@@ -52,8 +54,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
+  // Admin bisa menambah atau menghapus kategori; kalau yang terpilih sudah hilang, kembali ke Semua.
+  void _kategoriBerubah() {
+    if (!mounted) return;
+    setState(() {
+      if (!categories.contains(selectedCategory)) selectedCategory = 'Semua';
+    });
+  }
+
   @override
   void dispose() {
+    daftarKategori.removeListener(_kategoriBerubah);
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();

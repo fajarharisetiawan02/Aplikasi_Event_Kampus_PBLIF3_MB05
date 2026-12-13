@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../models/event_model.dart';
+import '../../models/kategori_model.dart';
 import '../../services/event_service.dart';
 import '../../widgets/event_image.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/event_categories.dart';
 import '../../utils/organizer_event_store.dart';
 import '../../widgets/app_input.dart';
 import '../../utils/app_text.dart';
@@ -59,6 +61,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
   @override
   void initState() {
     super.initState();
+    muatKategori();
     final e = widget.event;
     if (e != null) {
       _nama.text = e.judul;
@@ -470,15 +473,22 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           ),
           const SizedBox(height: 14),
           _label('Kategori'),
-          DropdownButtonFormField<String>(
-            initialValue: _kategori,
-            decoration: _dekor(''),
-            hint: Text('Pilih kategori', style: TextStyle(fontSize: 13, color: AppColors.textHint)),
-            style: TextStyle(fontSize: 13, color: AppColors.textDark),
-            borderRadius: BorderRadius.circular(12),
-            items: [for (final k in kategoriEvent) DropdownMenuItem(value: k, child: Text(k))],
-            onChanged: (v) => setState(() => _kategori = v),
-            validator: (v) => v == null ? 'Pilih kategori' : null,
+          // Daftar kategori dari server, jadi kategori baru buatan admin langsung bisa dipilih.
+          ValueListenableBuilder<List<KategoriEvent>>(
+            valueListenable: daftarKategori,
+            builder: (context, daftar, _) {
+              final nama = [for (final k in daftar) k.nama];
+              return DropdownButtonFormField<String>(
+                initialValue: nama.contains(_kategori) ? _kategori : null,
+                decoration: _dekor(''),
+                hint: Text('Pilih kategori', style: TextStyle(fontSize: 13, color: AppColors.textHint)),
+                style: TextStyle(fontSize: 13, color: AppColors.textDark),
+                borderRadius: BorderRadius.circular(12),
+                items: [for (final k in nama) DropdownMenuItem(value: k, child: Text(k))],
+                onChanged: (v) => setState(() => _kategori = v),
+                validator: (v) => v == null ? 'Pilih kategori' : null,
+              );
+            },
           ),
           const SizedBox(height: 14),
           _label('Deskripsi'),

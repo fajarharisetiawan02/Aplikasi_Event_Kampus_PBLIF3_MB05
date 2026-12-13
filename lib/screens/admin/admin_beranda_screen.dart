@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../models/dashboard_admin_model.dart';
 import '../../models/event_model.dart' show formatRupiah;
@@ -485,56 +486,6 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     final total = pengguna.length;
     final jumlah = [for (final p in peran) pengguna.where((u) => u.peran == p.$1).length];
 
-    final donat = SizedBox(
-      width: 170,
-      height: 170,
-      child: CustomPaint(
-        painter: _GrafikDonat(
-          nilai: [for (final n in jumlah) n.toDouble()],
-          warna: [for (final p in peran) p.$2],
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('$total', style: AppText.heading),
-              Text('akun', style: TextStyle(fontSize: 12, color: adminAbu)),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    final legenda = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < peran.length; i++)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: peran[i].$2.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(peran[i].$3, size: 16, color: peran[i].$2),
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: Text(peran[i].$1, style: TextStyle(fontSize: 13, color: AppColors.textDark))),
-                const SizedBox(width: 8),
-                Text(
-                  '${jumlah[i]} (${(total == 0 ? 0 : jumlah[i] * 100 / total).toStringAsFixed(1)}%)',
-                  style: TextStyle(fontSize: 12.5, color: adminAbu),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-
     return AdminPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -542,15 +493,44 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           _kepalaGrafik(Icons.groups_outlined, AppColors.primaryBlue, 'Pengguna per Peran', '$total akun terdaftar'),
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
-            child: samping
-                ? Row(
-                    children: [
-                      donat,
-                      const SizedBox(width: 22),
-                      Expanded(child: legenda),
-                    ],
-                  )
-                : Column(children: [donat, const SizedBox(height: 16), legenda]),
+            child: _DonatPanel(
+              nilai: [for (final n in jumlah) n.toDouble()],
+              warna: [for (final p in peran) p.$2],
+              label: [for (final p in peran) p.$1],
+              satuan: 'akun',
+              samping: samping,
+              legenda: (sorot, ubah) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < peran.length; i++)
+                    _BarisLegenda(
+                      aktif: sorot == i,
+                      warna: peran[i].$2,
+                      onSorot: (v) => ubah(v ? i : null),
+                      isi: Row(
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: peran[i].$2.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(peran[i].$3, size: 16, color: peran[i].$2),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(peran[i].$1, style: TextStyle(fontSize: 13, color: AppColors.textDark))),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${jumlah[i]} (${(total == 0 ? 0 : jumlah[i] * 100 / total).toStringAsFixed(1)}%)',
+                            style: TextStyle(fontSize: 12.5, color: adminAbu),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -609,17 +589,17 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     } else {
       area = Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-        child: CustomPaint(
-          size: Size.infinite,
-          painter: _GrafikGaris(
-            label: [for (final t in tren) _bulanPendek[t.bulan - 1]],
-            tahun: [for (final t in tren) t.tahun],
-            seri: [tiket],
-            warna: [AppColors.primaryBlue],
-            garis: adminGaris,
-            teks: adminAbu,
-            isiTitik: AppColors.surface,
-          ),
+        child: _GrafikGarisInteraktif(
+          label: [for (final t in tren) _bulanPendek[t.bulan - 1]],
+          tahun: [for (final t in tren) t.tahun],
+          seri: [tiket],
+          warna: [AppColors.primaryBlue],
+          garis: adminGaris,
+          teks: adminAbu,
+          isiTitik: AppColors.surface,
+          keterangan: [
+            for (final t in tren) '${_bulanPendek[t.bulan - 1]} ${t.tahun}: ${t.tiket} tiket · ${_rupiah(t.pendapatan)}',
+          ],
         ),
       );
     }
@@ -700,60 +680,38 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           else
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  final donat = SizedBox(
-                    width: 170,
-                    height: 170,
-                    child: CustomPaint(
-                      painter: _GrafikDonat(
-                        nilai: [for (final k in kunci) jumlah[k]!.toDouble()],
-                        warna: [for (final k in kunci) warna(k)],
-                      ),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
+              child: _DonatPanel(
+                nilai: [for (final k in kunci) jumlah[k]!.toDouble()],
+                warna: [for (final k in kunci) warna(k)],
+                label: kunci,
+                satuan: 'event',
+                legenda: (sorot, ubah) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < kunci.length; i++)
+                      _BarisLegenda(
+                        aktif: sorot == i,
+                        warna: warna(kunci[i]),
+                        onSorot: (v) => ubah(v ? i : null),
+                        isi: Row(
                           children: [
-                            Text('$total', style: AppText.heading),
-                            Text('event', style: TextStyle(fontSize: 12, color: adminAbu)),
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(color: warna(kunci[i]), shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(kunci[i], style: TextStyle(fontSize: 13, color: AppColors.textDark))),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${jumlah[kunci[i]]} (${(jumlah[kunci[i]]! * 100 / total).toStringAsFixed(1)}%)',
+                              style: TextStyle(fontSize: 12.5, color: adminAbu),
+                            ),
                           ],
                         ),
                       ),
-                    ),
-                  );
-                  final legenda = Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final k in kunci)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 5),
-                          child: Row(
-                            children: [
-                              Container(width: 10, height: 10, decoration: BoxDecoration(color: warna(k), shape: BoxShape.circle)),
-                              const SizedBox(width: 10),
-                              Expanded(child: Text(k, style: TextStyle(fontSize: 13, color: AppColors.textDark))),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${jumlah[k]} (${(jumlah[k]! * 100 / total).toStringAsFixed(1)}%)',
-                                style: TextStyle(fontSize: 12.5, color: adminAbu),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  );
-
-                  if (c.maxWidth >= 360) {
-                    return Row(
-                      children: [
-                        donat,
-                        const SizedBox(width: 22),
-                        Expanded(child: legenda),
-                      ],
-                    );
-                  }
-                  return Column(children: [donat, const SizedBox(height: 16), legenda]);
-                },
+                  ],
+                ),
               ),
             ),
         ],
@@ -907,6 +865,8 @@ class _GrafikGaris extends CustomPainter {
   final Color garis;
   final Color teks;
   final Color isiTitik;
+  final double progres; // 0..1: seberapa jauh garis sudah tergambar (animasi saat dibuka)
+  final int? sorot; // titik yang sedang disorot kursor
 
   _GrafikGaris({
     required this.label,
@@ -916,6 +876,8 @@ class _GrafikGaris extends CustomPainter {
     required this.garis,
     required this.teks,
     required this.isiTitik,
+    this.progres = 1,
+    this.sorot,
   });
 
   @override
@@ -957,6 +919,21 @@ class _GrafikGaris extends CustomPainter {
       tulis(teksLabel, Offset(kiri + jarak * i, size.height - bawah / 2 + 4));
     }
 
+    // Garis tegak tipis di titik yang disorot kursor.
+    if (sorot != null && sorot! < n && seri.isNotEmpty) {
+      final x = kiri + jarak * sorot!;
+      canvas.drawLine(
+        Offset(x, atas - 6),
+        Offset(x, atas + h),
+        Paint()
+          ..color = warna.first.withValues(alpha: 0.35)
+          ..strokeWidth = 1.2,
+      );
+    }
+
+    // Garis tumbuh dari kiri ke kanan: yang tergambar hanya sampai batasX.
+    final batasX = progres >= 1 ? size.width : kiri + w * progres;
+
     for (var s = 0; s < seri.length; s++) {
       final data = seri[s];
       final maks = data.fold<double>(0, (a, b) => a > b ? a : b);
@@ -977,6 +954,8 @@ class _GrafikGaris extends CustomPainter {
         ..lineTo(titik.last.dx, atas + h)
         ..lineTo(titik.first.dx, atas + h)
         ..close();
+      canvas.save();
+      canvas.clipRect(Rect.fromLTRB(0, 0, batasX, size.height));
       canvas.drawPath(
         area,
         Paint()
@@ -995,12 +974,15 @@ class _GrafikGaris extends CustomPainter {
           ..strokeWidth = 2.5
           ..strokeCap = StrokeCap.round,
       );
+      canvas.restore();
 
       for (var i = 0; i < n; i++) {
-        canvas.drawCircle(titik[i], 5, Paint()..color = isiTitik);
+        if (titik[i].dx > batasX + 0.5) continue; // titik muncul setelah garisnya sampai
+        final jari = sorot == i ? 7.0 : 5.0;
+        canvas.drawCircle(titik[i], jari, Paint()..color = isiTitik);
         canvas.drawCircle(
           titik[i],
-          5,
+          jari,
           Paint()
             ..color = warna[s]
             ..style = PaintingStyle.stroke
@@ -1019,7 +1001,14 @@ class _GrafikGaris extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _GrafikGaris old) => old.seri != seri || old.label != label || old.tahun != tahun || old.isiTitik != isiTitik || old.garis != garis;
+  bool shouldRepaint(covariant _GrafikGaris old) =>
+      old.seri != seri ||
+      old.label != label ||
+      old.tahun != tahun ||
+      old.isiTitik != isiTitik ||
+      old.garis != garis ||
+      old.progres != progres ||
+      old.sorot != sorot;
 }
 
 // Kartu ringkasan: garis warna di atas, angka besar, ikon di kanan, dan keterangan dalam chip.
@@ -1084,37 +1073,389 @@ class _KartuStat extends StatelessWidget {
   }
 }
 
-class _GrafikDonat extends CustomPainter {
-  final List<double> nilai;
-  final List<Color> warna;
+// Tooltip melayang di dekat kursor. Digambar di lapisan paling atas (Overlay) supaya
+// tidak tertutup widget lain. Satu objek per grafik.
+class _TipMelayang {
+  OverlayEntry? _entry;
+  Offset _kursor = Offset.zero;
+  Widget Function()? _isi;
 
-  _GrafikDonat({required this.nilai, required this.warna});
+  void tampil(BuildContext context, Offset kursor, Widget Function() isi) {
+    _kursor = kursor;
+    _isi = isi;
+    if (_entry != null) {
+      _entry!.markNeedsBuild();
+      return;
+    }
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+    _entry = OverlayEntry(
+      builder: (_) => Positioned.fill(
+        child: IgnorePointer(
+          child: CustomSingleChildLayout(
+            delegate: _LetakTip(_kursor),
+            child: Material(type: MaterialType.transparency, child: _isi!()),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(_entry!);
+  }
+
+  void tutup() {
+    _entry?.remove();
+    _entry = null;
+  }
+}
+
+// Isi tooltip: kotak warna kecil lalu teks, di latar gelap.
+Widget _gelembungTip(Color warna, String teks) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    decoration: BoxDecoration(
+      color: const Color(0xEB111827),
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: const Color(0x33FFFFFF)),
+      boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 10, offset: Offset(0, 3))],
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: warna,
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: Colors.white, width: 1.2),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(teks, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Colors.white)),
+      ],
+    ),
+  );
+}
+
+// Lama animasi saat grafik pertama kali tampil; nol kalau pengguna mematikan animasi di perangkatnya.
+Duration _lamaAnimasiGrafik(BuildContext context) =>
+    MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 900);
+
+// Grafik garis: tumbuh dari kiri ke kanan saat pertama tampil, dan tooltip di titik yang disorot kursor.
+// Animasi hanya jalan sekali; data yang dimuat ulang langsung tergambar tanpa animasi.
+class _GrafikGarisInteraktif extends StatefulWidget {
+  final List<String> label;
+  final List<int> tahun;
+  final List<List<double>> seri;
+  final List<Color> warna;
+  final Color garis;
+  final Color teks;
+  final Color isiTitik;
+  final List<String> keterangan; // sejajar dengan label, isi tooltip
+
+  const _GrafikGarisInteraktif({
+    required this.label,
+    required this.tahun,
+    required this.seri,
+    required this.warna,
+    required this.garis,
+    required this.teks,
+    required this.isiTitik,
+    required this.keterangan,
+  });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    const tebal = 26.0;
-    final total = nilai.fold<double>(0, (a, b) => a + b);
-    if (total == 0) return;
-    final kotak = Rect.fromLTWH(tebal / 2, tebal / 2, size.width - tebal, size.height - tebal);
-    final celah = nilai.length > 1 ? 0.04 : 0.0;
-    var awal = -3.14159265 / 2;
+  State<_GrafikGarisInteraktif> createState() => _GrafikGarisInteraktifState();
+}
 
-    for (var i = 0; i < nilai.length; i++) {
-      final sapu = nilai[i] / total * 2 * 3.14159265;
-      canvas.drawArc(
-        kotak,
-        awal + celah / 2,
-        sapu - celah,
-        false,
-        Paint()
-          ..color = warna[i]
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = tebal,
-      );
-      awal += sapu;
+class _GrafikGarisInteraktifState extends State<_GrafikGarisInteraktif> {
+  final _tip = _TipMelayang();
+  int? _sorot;
+
+  @override
+  void dispose() {
+    _tip.tutup();
+    super.dispose();
+  }
+
+  // Nomor titik terdekat di posisi [p], atau null kalau kursor di luar area grafik.
+  int? _titikDi(Offset p, Size size) {
+    const kiri = 8.0, kanan = 8.0, atas = 26.0, bawah = 40.0;
+    final n = widget.label.length;
+    if (n == 0) return null;
+    final w = size.width - kiri - kanan;
+    final h = size.height - atas - bawah;
+    if (p.dx < 0 || p.dx > size.width || p.dy < atas - 24 || p.dy > atas + h + 14) return null;
+    final jarak = n > 1 ? w / (n - 1) : w;
+    return ((p.dx - kiri) / jarak).round().clamp(0, n - 1);
+  }
+
+  void _atur(int? i, Offset kursor) {
+    if (i != _sorot) setState(() => _sorot = i);
+    if (i == null || i >= widget.keterangan.length) {
+      _tip.tutup();
+    } else {
+      _tip.tampil(context, kursor, () => _gelembungTip(widget.warna.first, widget.keterangan[i]));
     }
   }
 
   @override
-  bool shouldRepaint(covariant _GrafikDonat old) => old.nilai != nilai;
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final ukuran = c.biggest;
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: _lamaAnimasiGrafik(context),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, _) => MouseRegion(
+            onHover: (e) => _atur(_titikDi(e.localPosition, ukuran), e.position),
+            onExit: (_) => _atur(null, Offset.zero),
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _GrafikGaris(
+                label: widget.label,
+                tahun: widget.tahun,
+                seri: widget.seri,
+                warna: widget.warna,
+                garis: widget.garis,
+                teks: widget.teks,
+                isiTitik: widget.isiTitik,
+                progres: t,
+                sorot: _sorot,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// Donat dengan reaksi kursor: irisan di bawah kursor menebal dan yang lain memudar,
+// tooltip di dekat kursor menampilkan nama, jumlah, dan persen irisan itu, dan baris
+// legenda yang sesuai ikut tersorot (begitu juga sebaliknya). Saat pertama tampil,
+// irisan terisi searah jarum jam dari atas (sekali saja).
+class _DonatPanel extends StatefulWidget {
+  final List<double> nilai;
+  final List<Color> warna;
+  final List<String> label;
+  final String satuan;
+  final bool? samping; // kosong: ditentukan lebar yang tersedia
+  final Widget Function(int? sorot, ValueChanged<int?> ubah) legenda;
+
+  const _DonatPanel({
+    required this.nilai,
+    required this.warna,
+    required this.label,
+    required this.satuan,
+    required this.legenda,
+    this.samping,
+  });
+
+  @override
+  State<_DonatPanel> createState() => _DonatPanelState();
+}
+
+class _DonatPanelState extends State<_DonatPanel> {
+  static const _ukuran = 170.0;
+  final _tip = _TipMelayang();
+  int? _sorot;
+
+  void _ubah(int? i) {
+    if (i != _sorot) setState(() => _sorot = i);
+  }
+
+  @override
+  void dispose() {
+    _tip.tutup();
+    super.dispose();
+  }
+
+  // Nomor irisan di titik [p] (koordinat lokal donat), atau null kalau di luar cincin.
+  int? _irisanDi(Offset p) {
+    final total = widget.nilai.fold<double>(0, (a, b) => a + b);
+    if (total == 0) return null;
+    const pusat = _ukuran / 2;
+    final dx = p.dx - pusat;
+    final dy = p.dy - pusat;
+    final jarak = math.sqrt(dx * dx + dy * dy);
+    final tengah = pusat - (_GrafikDonat.tebal + _GrafikDonat.tambah) / 2;
+    if (jarak < tengah - _GrafikDonat.tebal / 2 - 2 || jarak > pusat) return null;
+
+    var sudut = math.atan2(dy, dx) + math.pi / 2;
+    if (sudut < 0) sudut += 2 * math.pi;
+    var batas = 0.0;
+    for (var i = 0; i < widget.nilai.length; i++) {
+      batas += widget.nilai[i] / total * 2 * math.pi;
+      if (sudut <= batas) return widget.nilai[i] > 0 ? i : null;
+    }
+    return null;
+  }
+
+  void _sorotDonat(Offset lokal, Offset global) {
+    final i = _irisanDi(lokal);
+    _ubah(i);
+    if (i == null) {
+      _tip.tutup();
+      return;
+    }
+    final total = widget.nilai.fold<double>(0, (a, b) => a + b);
+    final n = widget.nilai[i];
+    final persen = total == 0 ? 0 : n * 100 / total;
+    _tip.tampil(
+      context,
+      global,
+      () => _gelembungTip(widget.warna[i], '${widget.label[i]}: ${n.round()} (${persen.toStringAsFixed(1)}%)'),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = widget.nilai.fold<double>(0, (a, b) => a + b);
+    final s = (_sorot != null && _sorot! < widget.nilai.length) ? _sorot : null;
+
+    final tengah = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('${total.round()}', style: AppText.heading),
+        Text(widget.satuan, style: TextStyle(fontSize: 12, color: adminAbu)),
+      ],
+    );
+
+    final donat = MouseRegion(
+      onHover: (e) => _sorotDonat(e.localPosition, e.position),
+      onExit: (_) {
+        _tip.tutup();
+        _ubah(null);
+      },
+      child: SizedBox(
+        width: _ukuran,
+        height: _ukuran,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: _lamaAnimasiGrafik(context),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, child) => CustomPaint(
+            painter: _GrafikDonat(nilai: widget.nilai, warna: widget.warna, sorot: s, progres: t),
+            child: child,
+          ),
+          child: Center(child: tengah),
+        ),
+      ),
+    );
+
+    final legenda = widget.legenda(s, _ubah);
+
+    Widget susun(bool samping) => samping
+        ? Row(
+            children: [
+              donat,
+              const SizedBox(width: 22),
+              Expanded(child: legenda),
+            ],
+          )
+        : Column(children: [donat, const SizedBox(height: 16), legenda]);
+
+    final tetap = widget.samping;
+    if (tetap != null) return susun(tetap);
+    return LayoutBuilder(builder: (context, c) => susun(c.maxWidth >= 360));
+  }
+}
+
+// Letak tooltip: di atas kanan kursor, pindah ke sisi lain kalau akan keluar layar.
+class _LetakTip extends SingleChildLayoutDelegate {
+  final Offset kursor;
+  const _LetakTip(this.kursor);
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    var x = kursor.dx + 14;
+    if (x + child.width > size.width - 8) x = kursor.dx - 14 - child.width;
+    var y = kursor.dy - child.height - 12;
+    if (y < 8) y = kursor.dy + 18;
+    final maksX = math.max(8.0, size.width - child.width - 8);
+    return Offset(x.clamp(8.0, maksX).toDouble(), y);
+  }
+
+  @override
+  bool shouldRelayout(_LetakTip old) => old.kursor != kursor;
+}
+
+// Satu baris legenda: tersorot (latar berwarna tipis) saat irisannya atau barisnya disorot kursor.
+class _BarisLegenda extends StatelessWidget {
+  final Widget isi;
+  final bool aktif;
+  final Color warna;
+  final ValueChanged<bool> onSorot;
+
+  const _BarisLegenda({required this.isi, required this.aktif, required this.warna, required this.onSorot});
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => onSorot(true),
+      onExit: (_) => onSorot(false),
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: aktif ? warna.withValues(alpha: 0.12) : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: isi,
+      ),
+    );
+  }
+}
+
+class _GrafikDonat extends CustomPainter {
+  static const tebal = 26.0;
+  static const tambah = 6.0; // tambahan tebal untuk irisan yang disorot
+
+  final List<double> nilai;
+  final List<Color> warna;
+  final int? sorot;
+  final double progres; // 0..1: seberapa banyak lingkaran sudah terisi (animasi saat dibuka)
+
+  _GrafikDonat({required this.nilai, required this.warna, this.sorot, this.progres = 1});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = nilai.fold<double>(0, (a, b) => a + b);
+    if (total == 0) return;
+    const penuh = 2 * 3.14159265;
+    const sisi = (tebal + tambah) / 2;
+    final kotak = Rect.fromLTWH(sisi, sisi, size.width - tebal - tambah, size.height - tebal - tambah);
+    final celah = nilai.length > 1 ? 0.04 : 0.0;
+    final batas = penuh * progres; // sudut terjauh yang sudah boleh tergambar
+    var mulai = 0.0; // sudut awal irisan, dihitung dari atas
+
+    for (var i = 0; i < nilai.length; i++) {
+      final sapu = nilai[i] / total * penuh;
+      final akhir = mulai + sapu < batas ? mulai + sapu : batas;
+      final panjang = akhir - mulai - celah;
+      if (panjang > 0) {
+        final aktif = sorot == i;
+        canvas.drawArc(
+          kotak,
+          -3.14159265 / 2 + mulai + celah / 2,
+          panjang,
+          false,
+          Paint()
+            ..color = (sorot == null || aktif) ? warna[i] : warna[i].withValues(alpha: 0.35)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = aktif ? tebal + tambah : tebal,
+        );
+      }
+      mulai += sapu;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GrafikDonat old) =>
+      old.nilai != nilai || old.sorot != sorot || old.warna != warna || old.progres != progres;
 }
