@@ -12,6 +12,10 @@ import '../../utils/app_nav.dart';
 import '../../utils/event_categories.dart';
 import '../../widgets/event_image.dart';
 import '../../widgets/floating_bottom_nav.dart';
+import '../../widgets/notifikasi_widgets.dart';
+import '../../models/notifikasi_model.dart';
+import '../../utils/notifikasi_store.dart';
+import 'notifikasi_screen.dart';
 import '../../utils/app_text.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -30,7 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _fokusCari = false;
   String? _kategoriAwal;
 
-  final List<Map<String, dynamic>> categories = eventCategoryItems;
+  List<Map<String, dynamic>> get categories => eventCategoryItems;
 
   List<EventModel> _events = [];
   bool _loading = true;
@@ -55,12 +59,35 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     AppNav.tabRequest.addListener(_onTabRequest);
+    daftarKategori.addListener(_kategoriBerubah);
+    muatKategori();
+    NotifikasiStore.mulai();
     _loadEvents();
+  }
+
+  void _bukaNotifikasi() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => NotifikasiScreen(onNavigasi: _dariNotifikasi)),
+    ).then((_) => NotifikasiStore.muat());
+  }
+
+  // Kabar soal tiket dan event yang dibatalkan membuka tab Tiket.
+  bool _dariNotifikasi(Notifikasi n) {
+    if (!n.untukTiket) return false;
+    AppNav.tabRequest.value = 2;
+    return true;
+  }
+
+  void _kategoriBerubah() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     AppNav.tabRequest.removeListener(_onTabRequest);
+    daftarKategori.removeListener(_kategoriBerubah);
+    NotifikasiStore.berhenti();
     super.dispose();
   }
 
@@ -326,8 +353,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.asset(
-                    'assets/images/logo.png',
-                    fit: BoxFit.cover,
+                    'assets/images/logo_ikon.png',
+                    fit: BoxFit.contain,
                   ),
                 ),
               ),
@@ -354,18 +381,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: IconButton(
-                  onPressed: () {},
-                  icon: const Icon(
-                    Icons.notifications_none_rounded,
-                    color: Colors.white,
+              LencanaNotifikasi(
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: IconButton(
+                    tooltip: 'Notifikasi',
+                    onPressed: _bukaNotifikasi,
+                    icon: const Icon(
+                      Icons.notifications_none_rounded,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),

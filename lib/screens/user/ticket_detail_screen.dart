@@ -244,7 +244,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                                       ),
                                     ],
                                   ),
-                                  child: Image.asset('assets/images/logo.png'),
+                                  child: Image.asset('assets/images/logo_ikon.png'),
                                 ),
                               ],
                             ),

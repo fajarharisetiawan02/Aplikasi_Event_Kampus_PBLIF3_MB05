@@ -177,8 +177,6 @@ TimeOfDay _bacaWaktu(String? teks) {
   return TimeOfDay(hour: int.parse(m.group(1)!), minute: int.parse(m.group(2)!));
 }
 
-const kategoriEvent = ['Musik', 'Olahraga', 'Seminar', 'Seni', 'Teknologi'];
-
 const _bulan = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
