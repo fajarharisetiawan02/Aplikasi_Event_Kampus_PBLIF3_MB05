@@ -1,10 +1,13 @@
 <?php
 
 use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\AdminLaporanController;
 use App\Http\Controllers\AdminPenggunaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\KategoriController;
+use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PanitiaController;
 use App\Http\Controllers\PanitiaScanController;
 use App\Http\Controllers\PengajuanPenyelenggaraController;
@@ -16,6 +19,7 @@ Route::post('/verifikasi-otp', [AuthController::class, 'verifikasiOtp'])->middle
 Route::post('/kirim-ulang-otp', [AuthController::class, 'kirimUlangOtp'])->middleware('throttle:5,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
+Route::get('/kategori', [KategoriController::class, 'index']);
 Route::get('/events', [EventController::class, 'index']);
 Route::get('/events/{event}', [EventController::class, 'show'])->whereNumber('event');
 
@@ -25,6 +29,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/profile', [AuthController::class, 'destroy']);
     Route::put('/password', [AuthController::class, 'changePassword']);
     Route::post('/logout', [AuthController::class, 'logout']);
+
+    // Notifikasi dalam aplikasi (semua peran)
+    Route::get('/notifikasi', [NotifikasiController::class, 'index']);
+    Route::get('/notifikasi/jumlah', [NotifikasiController::class, 'jumlah']);
+    Route::put('/notifikasi/baca-semua', [NotifikasiController::class, 'bacaSemua']);
+    Route::delete('/notifikasi/dibaca', [NotifikasiController::class, 'hapusDibaca']);
+    Route::put('/notifikasi/{notifikasi}/baca', [NotifikasiController::class, 'baca'])->whereNumber('notifikasi');
+    Route::delete('/notifikasi/{notifikasi}', [NotifikasiController::class, 'destroy'])->whereNumber('notifikasi');
 
     Route::get('/my-events', [EventController::class, 'mine']);
     Route::get('/dashboard/penyelenggara', [DashboardController::class, 'penyelenggara']);
@@ -56,6 +68,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/admin/pengguna', [AdminPenggunaController::class, 'index']);
     Route::put('/admin/pengguna/{pengguna}/aktif', [AdminPenggunaController::class, 'ubahAktif'])->whereNumber('pengguna');
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index']);
+    Route::get('/admin/laporan', [AdminLaporanController::class, 'index']);
+
+    // Admin mengelola kategori event
+    Route::get('/admin/kategori', [KategoriController::class, 'indexAdmin']);
+    Route::post('/admin/kategori', [KategoriController::class, 'store']);
+    Route::put('/admin/kategori/{kategori}', [KategoriController::class, 'update'])->whereNumber('kategori');
+    Route::delete('/admin/kategori/{kategori}', [KategoriController::class, 'destroy'])->whereNumber('kategori');
 
     // Penyelenggara mengelola panitia per event
     Route::get('/events/{event}/panitia', [PanitiaController::class, 'index'])->whereNumber('event');
