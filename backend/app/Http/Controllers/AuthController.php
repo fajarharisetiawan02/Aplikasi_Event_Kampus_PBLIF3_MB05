@@ -229,7 +229,8 @@ class AuthController extends Controller
         $data = $request->validate([
             'nama' => ['required', 'string', 'min:3', 'max:100'],
             'nim' => ['nullable', 'regex:/^[0-9]{6,15}$/', Rule::unique('users', 'nim')->ignore($user->id)],
-            'no_hp' => ['required', 'regex:/^[0-9]{9,13}$/'],
+            // Admin tidak wajib mengisi nomor HP; kalau tidak dikirim, nomor lama dibiarkan.
+            'no_hp' => [$user->is_admin ? 'sometimes' : 'required', 'nullable', 'regex:/^[0-9]{9,13}$/'],
         ]);
 
         $user->update($data);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Notifikasi;
 use App\Models\Panitia;
 use App\Models\Registration;
 use Illuminate\Http\JsonResponse;
@@ -77,6 +78,9 @@ class PanitiaScanController extends Controller
         if ($berubah === 0) {
             return $this->hasil('sudah_dipakai', 'Tiket ini sudah dipakai check-in sebelumnya.', $reg->fresh('user'));
         }
+
+        Notifikasi::kirim($reg->user_id, 'hadir', 'Check-in berhasil',
+            "Kehadiranmu di \"{$panitia->event->judul}\" sudah dicatat.", ['event_id' => $reg->event_id, 'registration_id' => $reg->id]);
 
         return $this->hasil('berhasil', 'Check-in berhasil.', $reg->fresh('user'), $panitia);
     }

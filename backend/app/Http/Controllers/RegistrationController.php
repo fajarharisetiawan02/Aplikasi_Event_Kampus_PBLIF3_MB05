@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
+use App\Models\Notifikasi;
 use App\Models\Registration;
 use App\Models\TicketType;
 use App\Models\User;
@@ -171,6 +172,8 @@ class RegistrationController extends Controller
 
         $registration = $registration->fresh()->load('event.organizer');
 
+        $this->kabariPendaftaran($registration, $user);
+
         return response()->json([
             'message' => match (true) {
                 $registration->status === 'lunas' && $registration->nama_tim !== null => 'Tim berhasil didaftarkan.',
@@ -247,6 +250,11 @@ class RegistrationController extends Controller
 
         $this->batalkan($registration);
 
+        $registration->loadMissing('event');
+        Notifikasi::kirim($registration->event->organizer_id, 'pendaftaran_batal', 'Pendaftaran dibatalkan',
+            "{$request->user()->nama} membatalkan pendaftaran di \"{$registration->event->judul}\".",
+            ['event_id' => $registration->event_id]);
+
         return response()->json([
             'message' => 'Pendaftaran dibatalkan.',
             'data' => $registration->fresh()->load('event.organizer')->toApiArray(),
@@ -297,6 +305,17 @@ class RegistrationController extends Controller
         } else {
             $registration->update(['status' => $baru]);
         }
+
+        $judul = $registration->event->judul;
+        $dataEvent = ['event_id' => $registration->event_id, 'registration_id' => $registration->id];
+        match ($baru) {
+            'lunas' => Notifikasi::kirim($registration->user_id, 'pembayaran_lunas', 'Pembayaran dikonfirmasi',
+                "Tiketmu untuk \"{$judul}\" sudah aktif.", $dataEvent),
+            'hadir' => Notifikasi::kirim($registration->user_id, 'hadir', 'Kehadiran tercatat',
+                "Kehadiranmu di \"{$judul}\" sudah dicatat.", $dataEvent),
+            'dibatalkan' => Notifikasi::kirim($registration->user_id, 'pendaftaran_dibatalkan', 'Pendaftaran dibatalkan penyelenggara',
+                "Pendaftaranmu di \"{$judul}\" dibatalkan oleh penyelenggara.", $dataEvent),
+        };
 
         return response()->json([
             'message' => 'Status diperbarui.',
@@ -349,7 +368,10 @@ class RegistrationController extends Controller
 
         $statusOrder = $order['status'] ?? null;
 
-        DB::transaction(function () use ($registration, $statusOrder) {
+        // Notifikasi hanya dikirim oleh permintaan yang benar-benar mengubah status.
+        $berubah = null;
+
+        DB::transaction(function () use ($registration, $statusOrder, &$berubah) {
             $baris = Registration::whereKey($registration->id)->lockForUpdate()->first();
 
             if (! $baris || $baris->status !== 'menunggu_pembayaran') {
@@ -358,13 +380,51 @@ class RegistrationController extends Controller
 
             if ($statusOrder === 'paid') {
                 $baris->update(['status' => 'lunas']);
+                $berubah = 'lunas';
             } elseif (in_array($statusOrder, ['expired', 'cancelled'], true)) {
                 $baris->update(['status' => 'dibatalkan']);
                 $this->kembalikanKuota($baris);
+                $berubah = 'dibatalkan';
             }
         });
 
+        if ($berubah !== null) {
+            $registration->loadMissing('event');
+            $judul = $registration->event->judul;
+            $dataEvent = ['event_id' => $registration->event_id, 'registration_id' => $registration->id];
+
+            if ($berubah === 'lunas') {
+                Notifikasi::kirim($registration->user_id, 'pembayaran_lunas', 'Pembayaran berhasil',
+                    "Tiketmu untuk \"{$judul}\" sudah aktif.", $dataEvent);
+                Notifikasi::kirim($registration->event->organizer_id, 'pembayaran_masuk', 'Pembayaran masuk',
+                    "Pembayaran QRIS untuk \"{$judul}\" diterima ({$registration->kode}).", $dataEvent);
+            } else {
+                Notifikasi::kirim($registration->user_id, 'pesanan_kedaluwarsa', 'Pesanan dibatalkan',
+                    "Pesananmu untuk \"{$judul}\" dibatalkan karena waktu pembayaran habis.", $dataEvent);
+            }
+        }
+
         return $registration->fresh();
+    }
+
+    // Pendaftaran baru: peserta mendapat konfirmasi, penyelenggara melihat pendaftar baru.
+    private function kabariPendaftaran(Registration $registration, User $peserta): void
+    {
+        $event = $registration->event;
+        $dataEvent = ['event_id' => $event->id, 'registration_id' => $registration->id];
+
+        if ($registration->status === 'lunas') {
+            Notifikasi::kirim($peserta, 'tiket_aktif', 'Tiket aktif',
+                "Kamu terdaftar di \"{$event->judul}\". Tunjukkan QR tiketmu saat masuk.", $dataEvent);
+        } else {
+            $pesan = $registration->metode === 'qris'
+                ? "Selesaikan pembayaran QRIS untuk \"{$event->judul}\" sebelum waktunya habis."
+                : "Bayar tunai ke panitia untuk mengaktifkan tiket \"{$event->judul}\".";
+            Notifikasi::kirim($peserta, 'menunggu_pembayaran', 'Menunggu pembayaran', $pesan, $dataEvent);
+        }
+
+        Notifikasi::kirim($event->organizer_id, 'pendaftar_baru', 'Pendaftar baru',
+            "{$peserta->nama} mendaftar di \"{$event->judul}\".", $dataEvent);
     }
 
     private function canModify(User $user, Event $event): bool

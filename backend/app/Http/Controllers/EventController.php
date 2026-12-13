@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
+use App\Models\Kategori;
+use App\Models\Notifikasi;
 use App\Models\Registration;
 use App\Models\User;
 use App\Services\PayKitaService;
@@ -15,8 +17,6 @@ use Throwable;
 
 class EventController extends Controller
 {
-    private const KATEGORI = ['Musik', 'Olahraga', 'Seminar', 'Seni', 'Teknologi'];
-
     // READ: daftar event yang tayang (semua pengguna)
     public function index(Request $request): JsonResponse
     {
@@ -94,6 +94,10 @@ class EventController extends Controller
             return $event;
         });
 
+        if (! $user->is_admin && $event->status === 'pending') {
+            $this->kabariAdminEventMenunggu($event, $user);
+        }
+
         return response()->json([
             'message' => 'Event berhasil dibuat.',
             'data' => $event->refresh()->load('organizer')->toApiArray(),
@@ -108,6 +112,7 @@ class EventController extends Controller
         }
 
         $data = $this->validated($request);
+        $statusLama = $event->status;
         $data['status'] = $this->statusBaru($request->user(), $event, $data['status'] ?? null);
 
         // Diajukan ulang setelah ditolak: alasan lama dihapus.
@@ -129,6 +134,16 @@ class EventController extends Controller
                 $this->sinkronJenis($event, $jenis);
             }
         });
+
+        if (! $request->user()->is_admin) {
+            if ($event->status === 'pending' && $statusLama !== 'pending') {
+                $this->kabariAdminEventMenunggu($event, $request->user());
+            }
+
+            if ($event->status === 'cancelled' && $statusLama !== 'cancelled') {
+                $this->kabariPesertaEventBatal($event, null);
+            }
+        }
 
         return response()->json([
             'message' => 'Event berhasil diperbarui.',
@@ -184,6 +199,9 @@ class EventController extends Controller
 
         $event->forceFill(['status' => 'published', 'alasan_penolakan' => null])->save();
 
+        Notifikasi::kirim($event->organizer_id, 'event_disetujui', 'Event disetujui',
+            "\"{$event->judul}\" sudah tayang dan bisa didaftar mahasiswa.", ['event_id' => $event->id]);
+
         return response()->json([
             'message' => 'Event disetujui dan sudah tampil ke mahasiswa.',
             'data' => $event->load('organizer')->toApiArray(),
@@ -206,6 +224,9 @@ class EventController extends Controller
         }
 
         $event->forceFill(['status' => 'rejected', 'alasan_penolakan' => $data['alasan']])->save();
+
+        Notifikasi::kirim($event->organizer_id, 'event_ditolak', 'Event ditolak',
+            "\"{$event->judul}\" ditolak. Alasan: {$data['alasan']}", ['event_id' => $event->id]);
 
         return response()->json([
             'message' => 'Event ditolak.',
@@ -243,6 +264,11 @@ class EventController extends Controller
             }
         }
 
+        // Peserta dicatat sebelum pesanan yang belum dibayar ikut dibatalkan.
+        $pesertaIds = Registration::where('event_id', $event->id)
+            ->whereIn('status', ['menunggu_pembayaran', 'lunas'])
+            ->pluck('user_id');
+
         DB::transaction(function () use ($event, $data, $menunggu) {
             $event->forceFill([
                 'status' => 'cancelled',
@@ -255,6 +281,10 @@ class EventController extends Controller
 
         $sudahBayar = Registration::where('event_id', $event->id)->whereIn('status', ['lunas', 'hadir'])->count();
 
+        Notifikasi::kirim($event->organizer_id, 'event_dibatalkan', 'Event dibatalkan admin',
+            "\"{$event->judul}\" dibatalkan. Alasan: {$data['alasan']}", ['event_id' => $event->id]);
+        $this->kabariPeserta($pesertaIds, $event, $data['alasan']);
+
         return response()->json([
             'message' => 'Event dibatalkan.',
             'tiket_sudah_dibayar' => $sudahBayar,
@@ -264,6 +294,32 @@ class EventController extends Controller
 
     // Penyelenggara tidak boleh menerbitkan sendiri: event baru selalu menunggu admin.
     // Event yang sudah tayang tetap tayang saat diedit. Admin bebas menentukan status.
+    private function kabariAdminEventMenunggu(Event $event, User $pengaju): void
+    {
+        Notifikasi::kirimKeAdmin('event_menunggu', 'Event menunggu verifikasi',
+            "{$pengaju->nama} mengajukan \"{$event->judul}\".", ['event_id' => $event->id]);
+    }
+
+    // Penyelenggara membatalkan event sendiri: peserta yang masih punya tiket aktif diberi tahu.
+    private function kabariPesertaEventBatal(Event $event, ?string $alasan): void
+    {
+        $ids = Registration::where('event_id', $event->id)
+            ->whereIn('status', ['menunggu_pembayaran', 'lunas'])
+            ->pluck('user_id');
+
+        $this->kabariPeserta($ids, $event, $alasan);
+    }
+
+    private function kabariPeserta($userIds, Event $event, ?string $alasan): void
+    {
+        $pesan = "\"{$event->judul}\" dibatalkan." . ($alasan ? " Alasan: {$alasan}" : '')
+            . ' Hubungi penyelenggara untuk pengembalian dana jika sudah membayar.';
+
+        foreach ($userIds->unique() as $id) {
+            Notifikasi::kirim($id, 'event_dibatalkan', 'Event dibatalkan', $pesan, ['event_id' => $event->id]);
+        }
+    }
+
     private function statusBaru(User $user, ?Event $event, ?string $diminta): string
     {
         if ($user->is_admin) {
@@ -288,7 +344,11 @@ class EventController extends Controller
         $data = $request->validate([
             'judul' => ['required', 'string', 'min:3', 'max:150'],
             'deskripsi' => ['required', 'string'],
-            'kategori' => ['required', 'in:' . implode(',', self::KATEGORI)],
+            'kategori' => ['required', 'string', function (string $atribut, mixed $nilai, \Closure $gagal) {
+                if (! Kategori::cariNama((string) $nilai)) {
+                    $gagal('Kategori tidak tersedia.');
+                }
+            }],
             'banner_url' => ['nullable', 'string', 'max:500'],
             'tanggal' => ['required', 'date'],
             'waktu' => ['nullable', 'string', 'max:50'],
@@ -319,6 +379,9 @@ class EventController extends Controller
             'max_anggota.required_if' => 'Isi jumlah anggota maksimal untuk event tim.',
             'max_anggota.gte' => 'Anggota maksimal tidak boleh lebih kecil dari minimal.',
         ]);
+
+        // Simpan nama kategori persis seperti yang terdaftar (huruf besar/kecilnya).
+        $data['kategori'] = Kategori::cariNama($data['kategori'])->nama;
 
         // Batas anggota hanya berlaku untuk event tim.
         if (($data['tipe'] ?? null) !== 'tim') {
