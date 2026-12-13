@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminPenggunaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
@@ -33,6 +34,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/events/{event}', [EventController::class, 'destroy'])->whereNumber('event');
     Route::put('/events/{event}/approve', [EventController::class, 'approve'])->whereNumber('event');
     Route::put('/events/{event}/reject', [EventController::class, 'reject'])->whereNumber('event');
+    Route::put('/events/{event}/cancel', [EventController::class, 'cancel'])->whereNumber('event');
 
     Route::post('/events/{event}/register', [RegistrationController::class, 'store'])->whereNumber('event');
     Route::get('/my-tickets', [RegistrationController::class, 'mine']);
@@ -53,6 +55,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Admin mengelola akun pengguna
     Route::get('/admin/pengguna', [AdminPenggunaController::class, 'index']);
     Route::put('/admin/pengguna/{pengguna}/aktif', [AdminPenggunaController::class, 'ubahAktif'])->whereNumber('pengguna');
+    Route::get('/admin/dashboard', [AdminDashboardController::class, 'index']);
 
     // Penyelenggara mengelola panitia per event
     Route::get('/events/{event}/panitia', [PanitiaController::class, 'index'])->whereNumber('event');

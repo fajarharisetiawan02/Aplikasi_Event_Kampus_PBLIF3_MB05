@@ -35,7 +35,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
-  static const _teksIsi = AppColors.textMuted;
+  static Color get _teksIsi => AppColors.textMuted;
 
   final List<_OnboardingItem> _items = [
     _OnboardingItem(
@@ -87,7 +87,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final isLastPage = _currentPage == _items.length - 1;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
         child: Column(
           children: [
@@ -131,7 +131,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Text(
                           item.description,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 14, color: _teksIsi, height: 1.55),
+                          style: TextStyle(fontSize: 14, color: _teksIsi, height: 1.55),
                         ),
                       ],
                     ),
@@ -227,10 +227,10 @@ class _IlustrasiOnboardingState extends State<_IlustrasiOnboarding> with SingleT
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           shape: BoxShape.circle,
           boxShadow: [
-            BoxShadow(color: warna.withValues(alpha: 0.18), blurRadius: 14, offset: const Offset(0, 5)),
+            BoxShadow(color: AppColors.cahaya(warna, 0.18), blurRadius: 14, offset: const Offset(0, 5)),
           ],
         ),
         child: Icon(ikon, size: 22, color: warna),
@@ -313,11 +313,11 @@ class _IlustrasiOnboardingState extends State<_IlustrasiOnboarding> with SingleT
                 width: 104,
                 height: 104,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: [
                     BoxShadow(
-                      color: item.iconColor.withValues(alpha: 0.22),
+                      color: AppColors.cahaya(item.iconColor, 0.22),
                       blurRadius: 24,
                       offset: const Offset(0, 10),
                     ),

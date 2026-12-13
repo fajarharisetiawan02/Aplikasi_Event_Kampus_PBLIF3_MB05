@@ -52,7 +52,7 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
     final yakin = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         title: const Text('Keluar dari akun?'),
         content: const Text('Kamu perlu masuk lagi untuk mengelola event.'),
@@ -92,7 +92,7 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textHint)),
+                Text(label, style: TextStyle(fontSize: 11, color: AppColors.textHint)),
                 const SizedBox(height: 2),
                 Text(
                   nilai,
@@ -116,13 +116,13 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       children: [
-        const Text('Profil', style: AppText.pageTitle),
+        Text('Profil', style: AppText.pageTitle),
         const SizedBox(height: 16),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [Color(0xFF1D4ED8), AppColors.primaryBlue],
@@ -130,7 +130,7 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primaryBlue.withValues(alpha: 0.25),
+                color: AppColors.cahaya(AppColors.primaryBlue, 0.25),
                 blurRadius: 14,
                 offset: const Offset(0, 6),
               ),
@@ -143,13 +143,13 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
                 height: 76,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 4),
                 ),
                 child: Text(
                   nama.isNotEmpty ? nama[0].toUpperCase() : '?',
-                  style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
+                  style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
                 ),
               ),
               const SizedBox(height: 12),
@@ -186,7 +186,7 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
@@ -207,7 +207,7 @@ class _OrganizerMainScreenState extends State<OrganizerMainScreen> {
           label: const Text('Keluar'),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.dangerDark,
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.surface,
             side: const BorderSide(color: Color(0xFFF3C5C5)),
             minimumSize: const Size.fromHeight(48),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

@@ -9,7 +9,7 @@ class NavItemData {
   const NavItemData(this.icon, this.activeIcon, this.label);
 }
 
-// Bottom bar melayang berbentuk pil. Item aktif berlatar biru dan menampilkan label.
+// Bottom bar melayang berbentuk pil. Setiap menu menampilkan ikon dan label; menu aktif berlatar biru.
 class FloatingBottomNav extends StatelessWidget {
   final List<NavItemData> items;
   final int currentIndex;
@@ -24,29 +24,33 @@ class FloatingBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Di mode gelap bayangan biru dihilangkan karena terlihat seperti cahaya yang menyala.
+    final gelap = Theme.of(context).brightness == Brightness.dark;
+
     return SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
         child: Container(
-          height: 66,
+          height: 72,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(33),
-            border: Border.all(color: const Color(0xFFD3DFF5)),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryBlue.withValues(alpha: 0.22),
-                blurRadius: 22,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(36),
+            border: Border.all(color: AppColors.divider),
+            boxShadow: gelap
+                ? null
+                : [
+                    BoxShadow(
+                      color: AppColors.primaryBlue.withValues(alpha: 0.22),
+                      blurRadius: 22,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              for (int i = 0; i < items.length; i++) _item(items[i], i),
+              for (int i = 0; i < items.length; i++) _item(items[i], i, gelap),
             ],
           ),
         ),
@@ -54,60 +58,61 @@ class FloatingBottomNav extends StatelessWidget {
     );
   }
 
-  Widget _item(NavItemData data, int index) {
+  Widget _item(NavItemData data, int index, bool gelap) {
     final selected = index == currentIndex;
-    // Item yang tidak aktif selebar sama; lebih sempit kalau menunya banyak.
-    final lebarIkon = items.length > 4 ? 40.0 : 52.0;
 
-    final ikon = Icon(
-      selected ? data.activeIcon : data.icon,
-      size: 23,
-      color: selected ? Colors.white : AppColors.textMuted,
-    );
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: data.label,
-      child: GestureDetector(
-        onTap: () => onTap(index),
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          height: 44,
-          width: selected ? null : lebarIkon,
-          padding: EdgeInsets.symmetric(horizontal: selected ? 14 : 0),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.primaryBlue : Colors.transparent,
-            borderRadius: BorderRadius.circular(23),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AppColors.primaryBlue.withValues(alpha: 0.3),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
+    // Latar biru hanya di belakang ikon; tulisan selalu tampil di bawahnya.
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: data.label,
+        child: GestureDetector(
+          onTap: () => onTap(index),
+          behavior: HitTestBehavior.opaque,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                height: 30,
+                width: 52,
+                decoration: BoxDecoration(
+                  color: !selected
+                      ? Colors.transparent
+                      : gelap
+                          // Di mode gelap latar menu aktif dibuat redup agar tidak terlihat menyala.
+                          ? Color.alphaBlend(AppColors.primaryBlue.withValues(alpha: 0.22), AppColors.surface)
+                          : AppColors.primaryBlue,
+                  borderRadius: BorderRadius.circular(15),
+                  boxShadow: selected && !gelap
+                      ? [
+                          BoxShadow(
+                            color: AppColors.primaryBlue.withValues(alpha: 0.3),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Icon(
+                  selected ? data.activeIcon : data.icon,
+                  size: 21,
+                  color: selected ? (gelap ? AppColors.primaryBlue : Colors.white) : AppColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                data.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? AppColors.primaryBlue : AppColors.textMuted,
+                ),
+              ),
+            ],
           ),
-          child: selected
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    ikon,
-                    const SizedBox(width: 6),
-                    Text(
-                      data.label,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                )
-              : Center(child: ikon),
         ),
       ),
     );

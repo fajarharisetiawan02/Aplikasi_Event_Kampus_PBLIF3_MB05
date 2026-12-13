@@ -133,13 +133,13 @@ class _OtpScreenState extends State<OtpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.infoSoft, AppColors.background, Colors.white],
+            colors: AppColors.gradasiLatar,
             stops: [0.0, 0.45, 1.0],
           ),
         ),
@@ -153,7 +153,7 @@ class _OtpScreenState extends State<OtpScreen> {
                   offset: const Offset(-12, 0),
                   child: IconButton(
                     onPressed: () => Navigator.maybePop(context),
-                    icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textDark),
+                    icon: Icon(Icons.arrow_back_rounded, color: AppColors.textDark),
                     tooltip: 'Kembali',
                   ),
                 ),
@@ -169,12 +169,12 @@ class _OtpScreenState extends State<OtpScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: AppColors.infoSoft),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primaryBlue.withValues(alpha: 0.08),
+                        color: AppColors.cahaya(AppColors.primaryBlue, 0.08),
                         blurRadius: 18,
                         offset: const Offset(0, 6),
                       ),

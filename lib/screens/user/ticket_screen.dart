@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../models/ticket_model.dart';
 import '../../services/ticket_service.dart';
@@ -19,15 +20,51 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
   late TabController _tabController;
   late Future<List<TicketModel>> _futureTickets;
 
+  // Daftar diperbarui otomatis di latar. Data terakhir dipakai sebagai nilai awal
+  // supaya layar tidak berkedip saat memuat ulang.
+  static const _jedaSegar = Duration(seconds: 8);
+  Timer? _timer;
+  List<TicketModel>? _terakhir;
+  bool _sedangMuat = false;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _futureTickets = TicketService.getMyTickets();
+    _timer = Timer.periodic(_jedaSegar, (_) => _segarkanDiam());
+  }
+
+  // Pembaruan di latar: tanpa indikator memuat, galat diabaikan. Kalau ada tiket yang
+  // baru berubah menjadi hadir, peserta diberi tahu lewat snackbar.
+  Future<void> _segarkanDiam() async {
+    if (_sedangMuat || !mounted) return;
+    _sedangMuat = true;
+    try {
+      final baru = await TicketService.getMyTickets();
+      if (!mounted) return;
+      final lama = {for (final t in _terakhir ?? <TicketModel>[]) t.registrationId: t.status};
+      final hadirBaru = baru.where((t) =>
+          t.status == TicketStatus.digunakan && lama[t.registrationId] != null && lama[t.registrationId] != TicketStatus.digunakan);
+      _terakhir = baru;
+      setState(() {
+        _futureTickets = Future.value(baru);
+      });
+      for (final t in hadirBaru) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Kehadiran di ${t.eventTitle} sudah tercatat'), behavior: SnackBarBehavior.floating),
+        );
+      }
+    } catch (_) {
+      // Coba lagi pada putaran berikutnya.
+    } finally {
+      _sedangMuat = false;
+    }
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -55,14 +92,14 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Tiket Saya', style: AppText.pageTitle),
+              Text('Tiket Saya', style: AppText.pageTitle),
             ],
           ),
         ),
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.divider),
           ),
@@ -82,8 +119,10 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
         Expanded(
           child: FutureBuilder<List<TicketModel>>(
             future: _futureTickets,
+            initialData: _terakhir,
             builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
+              if (snapshot.hasData) _terakhir = snapshot.data;
+              if (snapshot.connectionState == ConnectionState.waiting && snapshot.data == null) {
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
@@ -153,7 +192,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
       },
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3))],
         ),
@@ -161,7 +200,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
           children: [
             ClipRRect(
               borderRadius: const BorderRadius.only(topLeft: Radius.circular(16), bottomLeft: Radius.circular(16)),
-              child: EventImage(url: ticket.eventImage, width: 90, height: 100),
+              child: EventImage(url: ticket.eventImage, kategori: ticket.eventKategori, width: 90, height: 100),
             ),
             Expanded(
               child: Padding(
@@ -174,7 +213,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textMuted),
+                        Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textMuted),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
@@ -189,7 +228,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
+                        Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(ticket.eventLocation, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -201,20 +240,39 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                     if (isWaiting && ticket.expiresAt != null) ...[
                       Text(
                         'Bayar sebelum ${ticket.expiresAt!.hour.toString().padLeft(2, '0')}:${ticket.expiresAt!.minute.toString().padLeft(2, '0')}',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.accentOrange),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.accentOrange),
                       ),
                       const SizedBox(height: 6),
                     ],
-                    StatusBadge(
-                      label: ticket.statusLabel,
-                      textColor: badgeColor,
-                      bgColor: badgeColor.withValues(alpha: 0.12),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StatusBadge(
+                          label: ticket.statusLabel,
+                          textColor: badgeColor,
+                          bgColor: badgeColor.withValues(alpha: 0.12),
+                        ),
+                        if (ticket.jenis != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryBlue.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              ticket.jenis!,
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primaryBlue),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
               ),
             ),
-            const Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.chevron_right_rounded, color: AppColors.textHint)),
+            Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.chevron_right_rounded, color: AppColors.textHint)),
           ],
         ),
       ),

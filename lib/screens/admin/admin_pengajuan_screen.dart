@@ -96,7 +96,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                 }
                 Navigator.pop(ctx, c.text.trim());
               },
-              child: Text(tombol, style: const TextStyle(color: AppColors.dangerDark)),
+              child: Text(tombol, style: TextStyle(color: AppColors.dangerDark)),
             ),
           ],
         ),
@@ -209,7 +209,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
         isi: [
           Row(
             children: [
-              const Icon(Icons.groups_outlined, size: 18, color: AppColors.textMuted),
+              Icon(Icons.groups_outlined, size: 18, color: AppColors.textMuted),
               const SizedBox(width: 8),
               Expanded(child: Text(ringkas, style: AppText.subtitle)),
             ],
@@ -229,11 +229,11 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
           const SizedBox(height: 18),
           Row(
             children: [
-              const Icon(Icons.attach_file_rounded, size: 16, color: AppColors.textMuted),
+              Icon(Icons.attach_file_rounded, size: 16, color: AppColors.textMuted),
               const SizedBox(width: 6),
-              const Text('Bukti pendukung', style: AppText.label),
+              Text('Bukti pendukung', style: AppText.label),
               const Spacer(),
-              if (p.buktiUrl != null) const Text('Klik gambar untuk memperbesar', style: AppText.tiny),
+              if (p.buktiUrl != null) Text('Klik gambar untuk memperbesar', style: AppText.tiny),
             ],
           ),
           const SizedBox(height: 8),
@@ -246,7 +246,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: adminGaris),
               ),
-              child: const Column(
+              child: Column(
                 children: [
                   Icon(Icons.image_not_supported_outlined, size: 24, color: AppColors.iconSoft),
                   SizedBox(height: 4),
@@ -271,7 +271,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                   child: Image.network(
                     p.buktiUrl!,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Padding(
+                    errorBuilder: (_, _, _) => Padding(
                       padding: EdgeInsets.all(26),
                       child: Text('Gambar bukti tidak bisa dimuat.', style: AppText.small),
                     ),
@@ -326,10 +326,10 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
 
   Widget _status(StatusPengajuan s) {
     return switch (s) {
-      StatusPengajuan.menunggu => const AdminBadge.kuning('Menunggu'),
-      StatusPengajuan.disetujui => const AdminBadge.hijau('Disetujui'),
-      StatusPengajuan.ditolak => const AdminBadge.merah('Ditolak'),
-      StatusPengajuan.dicabut => const AdminBadge.abu('Dicabut'),
+      StatusPengajuan.menunggu => AdminBadge.kuning('Menunggu'),
+      StatusPengajuan.disetujui => AdminBadge.hijau('Disetujui'),
+      StatusPengajuan.ditolak => AdminBadge.merah('Ditolak'),
+      StatusPengajuan.dicabut => AdminBadge.abu('Dicabut'),
     };
   }
 
@@ -387,7 +387,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
     );
   }
 
-  Widget _teks(String t) => Text(t, style: const TextStyle(fontSize: 13, color: AppColors.textDark));
+  Widget _teks(String t) => Text(t, style: TextStyle(fontSize: 13, color: AppColors.textDark));
 
   @override
   Widget build(BuildContext context) {

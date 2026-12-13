@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'screens/admin/admin_login_screen.dart';
 import 'utils/app_theme.dart';
+import 'utils/tema_controller.dart';
 
 // Pintu masuk admin (web). Jalankan dengan:
 //   flutter run -t lib/main_admin.dart -d chrome
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await TemaController.muat();
   runApp(const AdminApp());
 }
 
@@ -33,20 +36,35 @@ TextTheme _rapat(TextTheme t) {
 class AdminApp extends StatelessWidget {
   const AdminApp({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    // DM Sans (dibundel); kalau ada huruf yang tidak tersedia, jatuh ke Inter.
-    final tema = AppTheme.light(fontFamily: 'DM Sans');
+  // DM Sans (dibundel); kalau ada huruf yang tidak tersedia, jatuh ke Inter.
+  // Teks dibuat rapat seperti web, selebihnya memakai tema yang sama dengan aplikasi mobile.
+  ThemeData _sesuaikan(ThemeData tema) {
     final dasar = tema.copyWith(
       textTheme: tema.textTheme.apply(fontFamilyFallback: const ['Inter']),
     );
+    return dasar.copyWith(textTheme: _rapat(dasar.textTheme));
+  }
 
-    return MaterialApp(
-      title: 'EventIn Admin',
-      debugShowCheckedModeBanner: false,
-      // Teks dibuat rapat seperti web, selebihnya memakai tema yang sama dengan aplikasi mobile.
-      theme: dasar.copyWith(textTheme: _rapat(dasar.textTheme)),
-      home: const AdminLoginScreen(),
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: TemaController.mode,
+      builder: (context, mode, _) {
+        return MaterialApp(
+          title: 'EventIn Admin',
+          debugShowCheckedModeBanner: false,
+          theme: _sesuaikan(AppTheme.light(fontFamily: 'DM Sans')),
+          darkTheme: _sesuaikan(AppTheme.dark(fontFamily: 'DM Sans')),
+          themeMode: kDarkModeAktif ? mode : ThemeMode.light,
+          // Ganti tema langsung, tanpa animasi, supaya warna AppColors ikut berganti serempak.
+          themeAnimationDuration: Duration.zero,
+          builder: (context, child) {
+            TemaController.sinkron(context);
+            return child ?? const SizedBox.shrink();
+          },
+          home: const AdminLoginScreen(),
+        );
+      },
     );
   }
 }

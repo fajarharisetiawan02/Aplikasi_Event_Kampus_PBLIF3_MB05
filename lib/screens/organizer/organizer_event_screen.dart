@@ -6,6 +6,7 @@ import '../../widgets/event_image.dart';
 import '../../widgets/detail_parts.dart';
 import '../../widgets/list_controls.dart';
 import '../../widgets/state_views.dart';
+import 'organizer_event_detail_screen.dart';
 import 'organizer_event_form_screen.dart';
 import '../../utils/app_text.dart';
 
@@ -63,11 +64,24 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
     }
   }
 
+  // Ketuk kartu membuka detail event; tekan lama tetap menampilkan menu cepat (edit, ajukan, hapus).
+  Future<void> _detail(OrganizerEvent e) async {
+    final id = int.tryParse(e.id);
+    if (id == null) return;
+    final hasil = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => OrganizerEventDetailScreen(eventId: id)),
+    );
+    if (!mounted) return;
+    if (hasil != null) _pesan(hasil);
+    _muat();
+  }
+
   Future<void> _hapus(OrganizerEvent e) async {
     final ya = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         title: const Text('Hapus event'),
         content: Text('Event "${e.judul}" akan dihapus. Lanjutkan?'),
@@ -75,7 +89,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: AppColors.danger)),
+            child: Text('Hapus', style: TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -93,7 +107,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
   void _menu(OrganizerEvent e) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -175,7 +189,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
             children: [
-              const Text(
+              Text(
                 'Event saya',
                 style: AppText.pageTitle,
               ),
@@ -192,7 +206,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
               if (_galat != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(_galat!, style: const TextStyle(fontSize: 12, color: AppColors.danger)),
+                  child: Text(_galat!, style: TextStyle(fontSize: 12, color: AppColors.danger)),
                 ),
               if (tampil.isEmpty)
                 _kosong(semua.isEmpty)
@@ -254,7 +268,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
         warna = AppColors.success;
       case StatusEvent.menunggu:
         teks = 'Menunggu admin';
-        warna = const Color(0xFFB45309);
+        warna = AppColors.warningDark;
       case StatusEvent.ditolak:
         teks = 'Ditolak';
         warna = AppColors.danger;
@@ -275,15 +289,16 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
     final persen = e.kuota == 0 ? 0.0 : (e.terjual / e.kuota).clamp(0.0, 1.0);
 
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => _menu(e),
+        onTap: () => _detail(e),
+        onLongPress: () => _menu(e),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
@@ -295,7 +310,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: EventImage(url: e.banner, width: 64, height: 64),
+                    child: EventImage(url: e.banner, kategori: e.kategori, width: 64, height: 64),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -319,7 +334,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                         const SizedBox(height: 5),
                         Row(
                           children: [
-                            const Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textMuted),
+                            Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textMuted),
                             const SizedBox(width: 5),
                             Text(
                               tanggalEvent(e.tanggal),
@@ -330,7 +345,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                         const SizedBox(height: 3),
                         Row(
                           children: [
-                            const Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
+                            Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(
@@ -347,6 +362,21 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                   ),
                 ],
               ),
+              if (e.status == StatusEvent.dibatalkan && (e.alasanPembatalan ?? '').isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.dangerSoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'Dibatalkan admin: ${e.alasanPembatalan}',
+                    style: TextStyle(fontSize: 11, color: AppColors.dangerDark),
+                  ),
+                ),
+              ],
               if (e.status == StatusEvent.ditolak && (e.alasanPenolakan ?? '').isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Container(
@@ -358,7 +388,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                   ),
                   child: Text(
                     'Alasan penolakan: ${e.alasanPenolakan}',
-                    style: const TextStyle(fontSize: 11, color: AppColors.dangerDark),
+                    style: TextStyle(fontSize: 11, color: AppColors.dangerDark),
                   ),
                 ),
               ],
@@ -369,7 +399,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                   value: persen,
                   minHeight: 5,
                   backgroundColor: AppColors.infoSoft,
-                  valueColor: const AlwaysStoppedAnimation(AppColors.primaryBlue),
+                  valueColor: AlwaysStoppedAnimation(AppColors.primaryBlue),
                 ),
               ),
               const SizedBox(height: 8),
@@ -381,7 +411,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                     style: AppText.label,
                   ),
                   Text(
-                    e.gratis ? 'Gratis' : formatRupiah(e.harga),
+                    e.jenisTiket.isNotEmpty ? 'Mulai ${formatRupiah(e.harga)}' : (e.gratis ? 'Gratis' : formatRupiah(e.harga)),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,

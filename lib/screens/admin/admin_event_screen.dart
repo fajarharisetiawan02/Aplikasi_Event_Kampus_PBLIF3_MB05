@@ -65,10 +65,12 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
           'kuota': e['kuota'] ?? 0,
           'tipe': e['tipe'],
           'terjual': e['kuota_terjual'] ?? 0,
+          'jenisTiket': e['jenis_tiket'] is List ? e['jenis_tiket'] : const [],
           'banner': e['banner_url'],
           'status': status,
           'penyelenggara': (e['organizer'] is Map ? e['organizer']['nama'] : null) ?? '-',
           'alasan': e['alasan_penolakan'],
+          'alasanBatal': e['alasan_pembatalan'],
           'warna': _warna[(e['id'] as int) % _warna.length],
         });
       }
@@ -185,6 +187,42 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
     return _events.where((e) => e['status'] == status).length;
   }
 
+  // Event dengan beberapa jenis tiket yang harganya berbeda tampil sebagai "Mulai Rp...".
+  String _hargaTampil(Map<String, dynamic> event) {
+    final jenis = (event['jenisTiket'] as List?) ?? const [];
+    final harga = event['harga'] as int;
+    final beda = jenis.map((j) => (j as Map)['harga']).toSet().length > 1;
+    return beda ? 'Mulai ${_rupiah(harga)}' : _rupiah(harga);
+  }
+
+  Widget _daftarJenisTiket(List jenis) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Jenis tiket', style: AppText.label),
+        const SizedBox(height: 6),
+        for (final item in jenis)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                Expanded(child: Text('${(item as Map)['nama']}', style: AppText.small)),
+                Text(_rupiah((item['harga'] as num?)?.toInt() ?? 0), style: AppText.label),
+                SizedBox(
+                  width: 84,
+                  child: Text(
+                    '${item['terjual'] ?? 0} / ${item['kuota'] ?? 0}',
+                    textAlign: TextAlign.right,
+                    style: AppText.caption,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   String _rupiah(int harga) {
     if (harga == 0) return 'Gratis';
     final angka = harga.toString();
@@ -229,7 +267,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
                 Expanded(
                   child: Text(
                     _galat!,
-                    style: const TextStyle(color: AppColors.danger, fontSize: 13),
+                    style: TextStyle(color: AppColors.danger, fontSize: 13),
                   ),
                 ),
                 TextButton(onPressed: _muat, child: const Text('Coba lagi')),
@@ -314,20 +352,20 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
   Widget _thumb(Map<String, dynamic> event) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: EventImage(url: event['banner'] as String?, width: 40, height: 40),
+      child: EventImage(url: event['banner'] as String?, kategori: event['kategori'] as String?, width: 40, height: 40),
     );
   }
 
   Widget _badgeStatus(String status) {
     switch (status) {
       case 'Dipublikasikan':
-        return const AdminBadge.hijau('Dipublikasikan');
+        return AdminBadge.hijau('Dipublikasikan');
       case 'Ditolak':
-        return const AdminBadge.merah('Ditolak');
+        return AdminBadge.merah('Ditolak');
       case 'Dibatalkan':
-        return const AdminBadge.abu('Dibatalkan');
+        return AdminBadge.abu('Dibatalkan');
       default:
-        return const AdminBadge.kuning('Menunggu');
+        return AdminBadge.kuning('Menunggu');
     }
   }
 
@@ -388,9 +426,9 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
           children: [
             Text(
               adminTanggalPendek(DateTime.parse(event['tglRaw'] as String)),
-              style: const TextStyle(fontSize: 13, color: AppColors.textDark),
+              style: TextStyle(fontSize: 13, color: AppColors.textDark),
             ),
-            Text(_rupiah(event['harga'] as int), style: AppText.caption),
+            Text(_hargaTampil(event), style: AppText.caption),
           ],
         ),
         SizedBox(
@@ -398,7 +436,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('$terjual / $kuota', style: const TextStyle(fontSize: 13, color: AppColors.textDark)),
+              Text('$terjual / $kuota', style: TextStyle(fontSize: 13, color: AppColors.textDark)),
               const SizedBox(height: 5),
               ClipRRect(
                 borderRadius: BorderRadius.circular(3),
@@ -418,19 +456,32 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
     );
   }
 
-  Future<String?> _tanyaAlasan() {
+  Future<String?> _tanyaAlasan({
+    String judul = 'Tolak event',
+    String hint = 'Alasan penolakan (akan dilihat penyelenggara)',
+    String tombol = 'Tolak',
+    String? catatan,
+  }) {
     final kontrol = TextEditingController();
     return tampilDialogAdmin<String>(
       context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Tolak event'),
-        content: TextField(
-          controller: kontrol,
-          maxLines: 3,
-          maxLength: 500,
-          decoration: const InputDecoration(
-            hintText: 'Alasan penolakan (akan dilihat penyelenggara)',
-          ),
+        title: Text(judul),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (catatan != null) ...[
+              Text(catatan, style: AppText.small),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: kontrol,
+              maxLines: 3,
+              maxLength: 500,
+              decoration: InputDecoration(hintText: hint),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -442,11 +493,39 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
               final teks = kontrol.text.trim();
               if (teks.length >= 3) Navigator.pop(dialogContext, teks);
             },
-            child: const Text('Tolak', style: TextStyle(color: AppColors.danger)),
+            child: Text(tombol, style: TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
     );
+  }
+
+  // Admin membatalkan event yang sudah terbit (alasan wajib). Tiket yang sudah dibayar tidak diubah.
+  Future<void> _batalkan(Map<String, dynamic> event) async {
+    final alasan = await _tanyaAlasan(
+      judul: 'Batalkan event',
+      hint: 'Alasan pembatalan (akan dilihat penyelenggara)',
+      tombol: 'Batalkan event',
+      catatan: 'Event akan hilang dari daftar mahasiswa dan tidak bisa didaftar lagi. '
+          'Tiket yang sudah dibayar tidak dikembalikan otomatis; penyelenggara yang mengurus pengembalian dana.',
+    );
+    if (alasan == null) return;
+
+    try {
+      final hasil = await EventService.cancel(event['id'] as int, alasan);
+      await _muat();
+      if (!mounted) return;
+      final dibayar = (hasil['tiket_sudah_dibayar'] as num?)?.toInt() ?? 0;
+      adminPesan(
+        context,
+        dibayar > 0
+            ? '${event['judul']} dibatalkan. $dibayar tiket berbayar perlu diurus penyelenggara'
+            : '${event['judul']} dibatalkan',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      adminPesan(context, '$e', galat: true);
+    }
   }
 
   // Setujui / tolak langsung ke server; daftar dimuat ulang dari database.
@@ -493,6 +572,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
 
   void _showDetail(Map<String, dynamic> event) {
     final alasan = (event['alasan'] ?? '').toString();
+    final alasanBatal = (event['alasanBatal'] ?? '').toString();
     final deskripsi = (event['deskripsi'] ?? '').toString().trim();
     final status = event['status'] as String;
     final terjual = (event['terjual'] as num?)?.toInt() ?? 0;
@@ -503,7 +583,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
       context,
       builder: (dialogContext) => AdminDialogDetail(
         lebar: 560,
-        banner: EventImage(url: event['banner'] as String?, height: 190, width: double.infinity),
+        banner: EventImage(url: event['banner'] as String?, kategori: event['kategori'] as String?, height: 190, width: double.infinity),
         judul: event['judul'] as String,
         subjudul: 'Oleh ${event['penyelenggara']}',
         lencana: _badgeStatus(status),
@@ -517,6 +597,16 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
                 _ubahStatus(event, 'Ditolak');
               },
             ),
+          if (status == 'Dipublikasikan')
+            AdminTombolAksi(
+              label: 'Batalkan event',
+              jenis: AdminAksi.redam,
+              lebar: 140,
+              onTap: () {
+                Navigator.pop(dialogContext);
+                _batalkan(event);
+              },
+            ),
           if (status == 'Menunggu Verifikasi' || status == 'Ditolak')
             AdminTombolAksi(
               label: 'Setujui',
@@ -528,10 +618,10 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
             ),
         ],
         isi: [
-          const Text('Deskripsi event', style: AppText.label),
+          Text('Deskripsi event', style: AppText.label),
           const SizedBox(height: 6),
           deskripsi.isEmpty
-              ? const Text('Penyelenggara belum menulis deskripsi.', style: AppText.small)
+              ? Text('Penyelenggara belum menulis deskripsi.', style: AppText.small)
               : SelectableText(deskripsi, style: AppText.body),
           const SizedBox(height: 16),
           Wrap(
@@ -541,10 +631,14 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
               _info(Icons.sell_outlined, '${event['kategori']} · ${_jenis(event['tipe'] as String?)}'),
               _info(Icons.event_outlined, event['tanggal'].toString()),
               _info(Icons.place_outlined, event['lokasi'].toString()),
-              _info(Icons.payments_outlined, _rupiah(event['harga'] as int)),
+              _info(Icons.payments_outlined, _hargaTampil(event)),
               _info(Icons.groups_outlined, 'Kuota $kuota $satuan, terisi $terjual'),
             ],
           ),
+          if (((event['jenisTiket'] as List?) ?? const []).isNotEmpty) ...[
+            const SizedBox(height: 14),
+            _daftarJenisTiket(event['jenisTiket'] as List),
+          ],
           if (kuota > 0) ...[
             const SizedBox(height: 12),
             ClipRRect(
@@ -560,6 +654,10 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
           if (alasan.isNotEmpty) ...[
             const SizedBox(height: 14),
             AdminKotakAlasan(judul: 'Alasan penolakan', isi: alasan),
+          ],
+          if (status == 'Dibatalkan' && alasanBatal.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            AdminKotakAlasan(judul: 'Alasan pembatalan', isi: alasanBatal),
           ],
           const SizedBox(height: 12),
         ],

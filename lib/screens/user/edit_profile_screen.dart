@@ -18,6 +18,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   bool _isLoading = false;
 
+  // NIM berasal dari kampus, jadi kalau sudah terisi tidak boleh diubah lagi.
+  final bool _nimTerkunci = (AuthService.currentUser?.nim ?? '').trim().isNotEmpty;
+
   @override
   void dispose() {
     _namaController.dispose();
@@ -77,9 +80,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _nimController,
+                  enabled: !_nimTerkunci,
                   keyboardType: TextInputType.number,
-                  decoration: appInput(label: 'NIM / NIP (opsional)', icon: Icons.badge_outlined),
+                  decoration: appInput(
+                    label: _nimTerkunci ? 'NIM / NIP' : 'NIM / NIP (opsional)',
+                    icon: Icons.badge_outlined,
+                  ).copyWith(
+                    helperText: _nimTerkunci
+                        ? 'NIM berasal dari kampus dan tidak dapat diubah.'
+                        : 'Setelah diisi, NIM tidak dapat diubah lagi.',
+                  ),
                   validator: (value) {
+                    if (_nimTerkunci) return null;
                     if (value == null || value.trim().isEmpty) return null;
                     if (!RegExp(r'^[0-9]{6,15}$').hasMatch(value.trim())) return 'Hanya boleh angka (6-15 digit)';
                     return null;

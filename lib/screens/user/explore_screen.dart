@@ -13,7 +13,10 @@ class ExploreScreen extends StatefulWidget {
   // true saat dibuka dari kolom cari di Beranda: keyboard langsung aktif.
   final bool fokusCari;
 
-  const ExploreScreen({super.key, this.fokusCari = false});
+  // Kategori yang langsung terpilih, misalnya saat dibuka dari kartu kategori di Beranda.
+  final String? kategoriAwal;
+
+  const ExploreScreen({super.key, this.fokusCari = false, this.kategoriAwal});
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -35,6 +38,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
+    final awal = widget.kategoriAwal;
+    if (awal != null && categories.contains(awal)) selectedCategory = awal;
     _loadEvents();
     // ikon cari berubah warna saat kolom aktif
     _searchFocus.addListener(() {
@@ -107,7 +112,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             // HEADER
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(20, 20, 20, 0),
                 child: Column(
@@ -134,7 +139,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 child: Container(
                   height: 48,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
@@ -160,11 +165,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           focusNode: _searchFocus,
                           textInputAction: TextInputAction.search,
                           onChanged: (value) => setState(() => _query = value),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             color: AppColors.textDark,
                           ),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             isCollapsed: true,
                             filled: false,
                             // Tema aplikasi memberi garis pada kolom isian. Di sini semuanya dimatikan
@@ -189,7 +194,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             _searchController.clear();
                             setState(() => _query = '');
                           },
-                          child: const Padding(
+                          child: Padding(
                             padding: EdgeInsets.only(left: 8),
                             child: Icon(
                               Icons.close_rounded,
@@ -211,7 +216,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'Kategori',
                       style: AppText.title,
                     ),
@@ -254,7 +259,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         decoration: BoxDecoration(
                           color: isSelected
                               ? const Color(0xFF2563EB)
-                              : Colors.white,
+                              : AppColors.surface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: isSelected
@@ -331,7 +336,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             width: 80,
                             height: 80,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFDBEAFE),
+                              color: AppColors.infoSoft,
                               borderRadius: BorderRadius.circular(24),
                             ),
                             child: const Icon(
@@ -353,7 +358,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             _query.trim().isEmpty
                                 ? 'Coba pilih kategori lainnya.'
                                 : 'Coba kata kunci lain.',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.textMuted,
                             ),
                           ),
@@ -404,7 +409,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return Container(
       height: 125,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -424,6 +429,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
             child: EventImage(
               url: event.bannerUrl,
+              kategori: event.kategori,
               width: 125,
               height: 125,
             ),
@@ -443,7 +449,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDBEAFE),
+                      color: AppColors.infoSoft,
                       borderRadius: BorderRadius.circular(7),
                     ),
                     child: Text(
@@ -473,7 +479,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   // DATE
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.calendar_today_outlined,
                         size: 13,
                         color: AppColors.textMuted,
@@ -483,7 +489,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         child: Text(
                           event.tanggalLabel,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10,
                             color: AppColors.textMuted,
                           ),
@@ -497,7 +503,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   // LOCATION + PRICE
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.location_on_outlined,
                         size: 13,
                         color: AppColors.textMuted,
@@ -507,14 +513,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         child: Text(
                           event.lokasi,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10,
                             color: AppColors.textMuted,
                           ),
                         ),
                       ),
                       Text(
-                        event.hargaLabel,
+                        event.hargaRingkas,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -530,7 +536,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
           ),
 
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(right: 10),
             child: Icon(
               Icons.chevron_right_rounded,

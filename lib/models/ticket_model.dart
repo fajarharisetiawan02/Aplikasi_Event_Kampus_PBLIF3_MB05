@@ -8,6 +8,8 @@ class TicketModel {
   final int eventId;
   final String eventTitle;
   final String? eventImage;
+  final String? jenis; // nama jenis tiket (Reguler, VIP, ...), kosong untuk event tanpa jenis tiket
+  final String eventKategori; // dipakai untuk gambar pengganti kalau event tanpa banner
   final String eventDate;
   final String eventTime;
   final String eventLocation;
@@ -15,6 +17,10 @@ class TicketModel {
   final int totalHarga;
   final String metode;
   final TicketStatus status;
+
+  // Event dibatalkan admin: tiket yang sudah dibayar tetap tercatat, tetapi tidak bisa dipakai.
+  final bool eventDibatalkan;
+  final String? alasanBatal;
 
   // Data pembayaran QRIS (hanya ada untuk metode "qris").
   final int? payAmount;
@@ -31,6 +37,8 @@ class TicketModel {
     required this.eventId,
     required this.eventTitle,
     required this.eventImage,
+    this.eventKategori = '',
+    this.jenis,
     required this.eventDate,
     required this.eventTime,
     required this.eventLocation,
@@ -38,6 +46,8 @@ class TicketModel {
     required this.totalHarga,
     required this.metode,
     required this.status,
+    this.eventDibatalkan = false,
+    this.alasanBatal,
     this.payAmount,
     this.qris,
     this.expiresAt,
@@ -47,6 +57,8 @@ class TicketModel {
 
   factory TicketModel.fromJson(Map<String, dynamic> json) {
     final event = EventModel.fromJson(Map<String, dynamic>.from(json['event']));
+
+    final eventDibatalkan = (json['event'] as Map)['status'] == 'cancelled';
 
     TicketStatus status;
     switch (json['status']) {
@@ -63,6 +75,11 @@ class TicketModel {
         status = event.isLewat ? TicketStatus.kadaluarsa : TicketStatus.aktif;
     }
 
+    // Event dibatalkan: tiket aktif tidak bisa dipakai lagi.
+    if (eventDibatalkan && (status == TicketStatus.aktif || status == TicketStatus.kadaluarsa)) {
+      status = TicketStatus.dibatalkan;
+    }
+
     final bayar = json['pembayaran'] is Map ? Map<String, dynamic>.from(json['pembayaran']) : null;
 
     return TicketModel(
@@ -71,6 +88,8 @@ class TicketModel {
       eventId: event.id,
       eventTitle: event.judul,
       eventImage: event.bannerUrl,
+      eventKategori: event.kategori,
+      jenis: json['jenis'] as String?,
       eventDate: event.tanggalLabel,
       eventTime: event.waktu ?? '-',
       eventLocation: event.lokasi,
@@ -78,6 +97,8 @@ class TicketModel {
       totalHarga: json['total_harga'] ?? 0,
       metode: json['metode'] ?? 'gratis',
       status: status,
+      eventDibatalkan: eventDibatalkan,
+      alasanBatal: (json['event'] as Map)['alasan_pembatalan'] as String?,
       payAmount: bayar?['pay_amount'] as int?,
       qris: bayar?['qris'] as String?,
       expiresAt: bayar?['expires_at'] == null ? null : DateTime.tryParse(bayar!['expires_at'] as String)?.toLocal(),
@@ -101,7 +122,7 @@ class TicketModel {
       case TicketStatus.kadaluarsa:
         return 'Kadaluarsa';
       case TicketStatus.dibatalkan:
-        return 'Dibatalkan';
+        return eventDibatalkan ? 'Event Dibatalkan' : 'Dibatalkan';
     }
   }
 

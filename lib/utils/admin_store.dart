@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../services/api_client.dart';
 
-// Pengajuan penyelenggara dan pengguna diambil dari backend. Event masih data contoh.
+// Pengajuan penyelenggara dan pengguna diambil dari backend.
 
 enum StatusPengajuan { menunggu, disetujui, ditolak, dicabut }
 
@@ -90,62 +90,9 @@ class PenggunaAdmin {
   }
 }
 
-class EventAdmin {
-  final String judul;
-  final String penyelenggara;
-  final String tanggal;
-  final int terdaftar;
-  final int kuota;
-  final String status; // Terbit, Draft, Selesai
-
-  const EventAdmin({
-    required this.judul,
-    required this.penyelenggara,
-    required this.tanggal,
-    required this.terdaftar,
-    required this.kuota,
-    required this.status,
-  });
-}
-
 final ValueNotifier<List<Pengajuan>> daftarPengajuan = ValueNotifier<List<Pengajuan>>([]);
 
 final ValueNotifier<List<PenggunaAdmin>> daftarPengguna = ValueNotifier<List<PenggunaAdmin>>([]);
-
-const daftarEventAdmin = [
-  EventAdmin(
-    judul: 'Festival Musik Batam',
-    penyelenggara: 'Siti Aminah',
-    tanggal: '20 Okt 2026',
-    terdaftar: 128,
-    kuota: 500,
-    status: 'Terbit',
-  ),
-  EventAdmin(
-    judul: 'Seminar Teknologi 2026',
-    penyelenggara: 'Siti Aminah',
-    tanggal: '25 Okt 2026',
-    terdaftar: 187,
-    kuota: 300,
-    status: 'Terbit',
-  ),
-  EventAdmin(
-    judul: 'Workshop UI/UX untuk Pemula',
-    penyelenggara: 'Siti Aminah',
-    tanggal: '8 Nov 2026',
-    terdaftar: 0,
-    kuota: 40,
-    status: 'Draft',
-  ),
-  EventAdmin(
-    judul: 'Lomba Futsal Antar Jurusan',
-    penyelenggara: 'Siti Aminah',
-    tanggal: '12 Sep 2026',
-    terdaftar: 76,
-    kuota: 80,
-    status: 'Selesai',
-  ),
-];
 
 // Mengambil semua pengajuan dari backend. Melempar AuthException kalau gagal.
 Future<void> muatPengajuan() async {

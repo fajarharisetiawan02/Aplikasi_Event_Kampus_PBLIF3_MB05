@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../models/dashboard_penyelenggara_model.dart';
 import '../../models/event_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/dashboard_service.dart';
+import '../../services/event_service.dart';
 import '../../utils/app_colors.dart';
 import '../../widgets/event_image.dart';
 import '../../utils/app_text.dart';
+import 'organizer_event_detail_screen.dart';
 
 class OrganizerDashboardScreen extends StatefulWidget {
   final VoidCallback onOpenEvent;
@@ -26,6 +29,14 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   String? _error;
   bool _loading = true;
 
+  // Ringkasan diperbarui otomatis tiap beberapa detik.
+  static const _jedaSegar = Duration(seconds: 5);
+  Timer? _timer;
+  bool _sedangMuat = false;
+
+  // Ringkasan dari server belum memuat kategori, jadi diambil dari daftar event saat ada event baru.
+  final Map<int, String> _kategori = {};
+
   static const _bulan = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
@@ -35,33 +46,76 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   void initState() {
     super.initState();
     _muat();
+    _timer = Timer.periodic(_jedaSegar, (_) {
+      if (mounted) _muat(diam: true);
+    });
   }
 
-  Future<void> _muat() async {
-    setState(() {
-      _loading = _data == null;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  // diam = pembaruan otomatis di latar: tanpa indikator memuat dan galat diabaikan.
+  Future<void> _muat({bool diam = false}) async {
+    if (_sedangMuat) return;
+    _sedangMuat = true;
+
+    if (!diam) {
+      setState(() {
+        _loading = _data == null;
+        _error = null;
+      });
+    }
     try {
       final hasil = await DashboardService.penyelenggara();
+      await _muatKategori(hasil);
       if (!mounted) return;
       setState(() {
         _data = hasil;
         _loading = false;
       });
     } on AuthException catch (e) {
-      if (!mounted) return;
+      if (!mounted || diam) return;
       setState(() {
         _error = e.message;
         _loading = false;
       });
+    } catch (_) {
+      if (!mounted || diam) return;
+      setState(() => _loading = false);
+    } finally {
+      _sedangMuat = false;
     }
   }
 
-  void _soon(String text) {
+  // Dipakai untuk warna dan ikon gambar pengganti. Gagal memuat tidak mengganggu dashboard.
+  Future<void> _muatKategori(DashboardPenyelenggara data) async {
+    if (data.eventTerbaru.every((e) => _kategori.containsKey(e.id))) return;
+    try {
+      final semua = await EventService.getMine();
+      for (final j in semua) {
+        _kategori[(j['id'] as num).toInt()] = '${j['kategori'] ?? ''}';
+      }
+    } catch (_) {}
+  }
+
+  void _pesan(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
     );
+  }
+
+  // Buka detail event; setelah kembali, ringkasan dimuat ulang karena event bisa berubah atau terhapus.
+  Future<void> _bukaDetail(EventRingkas e) async {
+    final hasil = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => OrganizerEventDetailScreen(eventId: e.id)),
+    );
+    if (!mounted) return;
+    if (hasil != null) _pesan(hasil);
+    _muat();
   }
 
   // formatRupiah(0) mengembalikan "Gratis", padahal untuk pendapatan artinya Rp 0.
@@ -152,7 +206,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
       const SizedBox(height: 20),
       Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Text(
               'Event terbaru',
               style: AppText.sectionTitle,
@@ -160,7 +214,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
           ),
           GestureDetector(
             onTap: widget.onOpenEvent,
-            child: const Text(
+            child: Text(
               'Lihat semua',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primaryBlue),
             ),
@@ -187,7 +241,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Dashboard penyelenggara',
           style: AppText.caption,
         ),
@@ -208,7 +262,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
       decoration: _cardDecoration(),
       child: Column(
         children: [
-          const Icon(Icons.cloud_off_rounded, size: 36, color: AppColors.textHint),
+          Icon(Icons.cloud_off_rounded, size: 36, color: AppColors.textHint),
           const SizedBox(height: 10),
           Text(
             _error ?? 'Data dashboard belum bisa dimuat.',
@@ -227,7 +281,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: _cardDecoration(),
-      child: const Text(
+      child: Text(
         'Belum ada event. Buat event pertamamu di tab Event.',
         textAlign: TextAlign.center,
         style: AppText.small,
@@ -238,7 +292,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   // Kartu pemberitahuan: ada hal yang perlu diperhatikan penyelenggara.
   Widget _infoCard(IconData ikon, Color warna, String judul, String keterangan, VoidCallback onTap) {
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -264,7 +318,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                   children: [
                     Text(
                       judul,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -274,7 +328,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
+              Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
             ],
           ),
         ),
@@ -288,7 +342,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
       boxShadow: [
         BoxShadow(
@@ -342,15 +396,11 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.primaryBlue, AppColors.lightBlue],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: AppColors.primaryBlue,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryBlue.withValues(alpha: 0.25),
+            color: AppColors.cahaya(AppColors.primaryBlue, 0.25),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
@@ -414,11 +464,11 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
     final (labelStatus, warnaStatus) = _labelStatus(e.status);
 
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => _soon('Detail event segera hadir'),
+        onTap: () => _bukaDetail(e),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: _cardDecoration(),
@@ -428,7 +478,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: EventImage(url: e.banner, width: 72, height: 72),
+                    child: EventImage(url: e.banner, kategori: _kategori[e.id], width: 72, height: 72),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -444,7 +494,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                         const SizedBox(height: 5),
                         Row(
                           children: [
-                            const Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textMuted),
+                            Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textMuted),
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(
@@ -459,7 +509,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                         const SizedBox(height: 3),
                         Row(
                           children: [
-                            const Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
+                            Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(
@@ -486,10 +536,10 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
+                  Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
                 ],
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Divider(height: 1, color: AppColors.surfaceMuted),
               ),
@@ -499,7 +549,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                   value: e.kuota == 0 ? 0 : (e.terjual / e.kuota).clamp(0.0, 1.0),
                   minHeight: 6,
                   backgroundColor: AppColors.divider,
-                  valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primaryBlue),
+                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryBlue),
                 ),
               ),
               const SizedBox(height: 10),

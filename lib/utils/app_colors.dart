@@ -1,34 +1,41 @@
 import 'package:flutter/material.dart';
+import 'app_palette.dart';
 
 // Semua warna aplikasi ada di sini. Layar tidak boleh menulis Color(0xFF...) sendiri.
+// Nilainya mengikuti palet yang aktif (terang atau gelap), jadi tidak bisa dipakai di dalam
+// ekspresi const. Nilai asli tiap warna ada di app_palette.dart.
 class AppColors {
-  // warna diambil dari logo EventIn
-  static const Color primaryBlue = Color(0xFF1565E0);
-  static const Color lightBlue = Color(0xFF4FA3F7);
-  static const Color accentYellow = Color(0xFFFFB300);
-  static const Color accentOrange = Color(0xFFFF8F00);
-  static const Color background = Color(0xFFF5F8FF);
-  static const Color textDark = Color(0xFF1A1A2E);
+  static Color get primaryBlue => AppPalette.aktif.primaryBlue; // warna utama (logo EventIn)
+  static Color get lightBlue => AppPalette.aktif.lightBlue; // biru muda (logo)
+  static Color get accentYellow => AppPalette.aktif.accentYellow; // kuning aksen (logo)
+  static Color get accentOrange => AppPalette.aktif.accentOrange; // oranye aksen (logo)
+  static Color get background => AppPalette.aktif.background; // latar layar
+  static Color get surface => AppPalette.aktif.surface; // permukaan kartu, dialog, dan kolom isian
+  static Color get textDark => AppPalette.aktif.textDark; // teks utama
+  static Color get textBody => AppPalette.aktif.textBody; // isi paragraf
+  static Color get textMuted => AppPalette.aktif.textMuted; // keterangan, label
+  static Color get textHint => AppPalette.aktif.textHint; // hint, ikon redup
+  static Color get divider => AppPalette.aktif.divider; // bingkai kartu, pemisah
+  static Color get border => AppPalette.aktif.border; // garis kolom isian
+  static Color get surfaceMuted => AppPalette.aktif.surfaceMuted; // kotak abu muda
+  static Color get iconSoft => AppPalette.aktif.iconSoft; // ikon besar di tampilan kosong
+  static Color get danger => AppPalette.aktif.danger; // merah
+  static Color get dangerDark => AppPalette.aktif.dangerDark; // merah tua
+  static Color get dangerSoft => AppPalette.aktif.dangerSoft; // latar merah muda
+  static Color get success => AppPalette.aktif.success; // hijau
+  static Color get successDark => AppPalette.aktif.successDark; // hijau tua
+  static Color get successSoft => AppPalette.aktif.successSoft; // latar hijau muda
+  static Color get warningDark => AppPalette.aktif.warningDark; // oranye tua
+  static Color get warningSoft => AppPalette.aktif.warningSoft; // latar kuning muda
+  static Color get infoSoft => AppPalette.aktif.infoSoft; // latar biru muda
+  static Color get shadow => AppPalette.aktif.shadow; // bayangan kartu
 
-  // teks
-  static const Color textBody = Color(0xFF475569); // isi paragraf
-  static const Color textMuted = Color(0xFF64748B); // keterangan, label
-  static const Color textHint = Color(0xFF94A3B8); // hint, ikon redup
+  // Bayangan berwarna (cahaya). Di mode gelap dihilangkan karena terlihat seperti menyala.
+  static Color cahaya(Color warna, double alpha) =>
+      identical(AppPalette.aktif, AppPalette.gelap) ? Colors.transparent : warna.withValues(alpha: alpha);
 
-  // garis dan permukaan
-  static const Color divider = Color(0xFFE5EAF5); // bingkai kartu, pemisah
-  static const Color border = Color(0xFFD1D9E6); // garis kolom isian
-  static const Color surfaceMuted = Color(0xFFF1F5F9); // kotak abu muda
-  static const Color iconSoft = Color(0xFFCBD5E1); // ikon besar di tampilan kosong
-
-  // status
-  static const Color danger = Color(0xFFDC2626);
-  static const Color dangerDark = Color(0xFF991B1B);
-  static const Color dangerSoft = Color(0xFFFDECEC);
-  static const Color success = Color(0xFF16A34A);
-  static const Color successDark = Color(0xFF145C33);
-  static const Color successSoft = Color(0xFFE8F7EE);
-  static const Color warningDark = Color(0xFF8A4B00);
-  static const Color warningSoft = Color(0xFFFFF4E0);
-  static const Color infoSoft = Color(0xFFE3EEFD);
+  // Gradasi latar layar masuk, daftar, OTP, dan splash. Di mode gelap latarnya rata.
+  static List<Color> get gradasiLatar => identical(AppPalette.aktif, AppPalette.gelap)
+      ? [background, background, background]
+      : [infoSoft, background, surface];
 }

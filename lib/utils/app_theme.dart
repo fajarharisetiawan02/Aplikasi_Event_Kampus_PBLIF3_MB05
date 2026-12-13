@@ -1,33 +1,59 @@
 import 'package:flutter/material.dart';
 import '../widgets/app_input.dart';
-import 'app_colors.dart';
+import 'app_palette.dart';
 
-// Tema tunggal untuk aplikasi mobile dan admin web.
+// Tema tunggal untuk aplikasi mobile dan admin web, dalam mode terang dan gelap.
 class AppTheme {
-  static ThemeData light({String? fontFamily}) {
+  static ThemeData light({String? fontFamily}) =>
+      _bangun(AppPalette.terang, Brightness.light, fontFamily);
+
+  static ThemeData dark({String? fontFamily}) =>
+      _bangun(AppPalette.gelap, Brightness.dark, fontFamily);
+
+  static ThemeData _bangun(AppPalette p, Brightness kecerahan, String? fontFamily) {
+    final gelap = kecerahan == Brightness.dark;
     final bentuk12 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+
+    final skema = gelap
+        ? ColorScheme.fromSeed(
+            seedColor: AppPalette.terang.primaryBlue,
+            brightness: Brightness.dark,
+          ).copyWith(
+            primary: p.primaryBlue,
+            secondary: p.accentYellow,
+            error: p.danger,
+            surface: p.surface,
+            onSurface: p.textDark,
+          )
+        : ColorScheme.fromSeed(
+            seedColor: AppPalette.terang.primaryBlue,
+            primary: p.primaryBlue,
+            secondary: p.accentYellow,
+            error: p.danger,
+          );
+
+    // Bilah atas: biru di mode terang, permukaan gelap di mode gelap.
+    final latarBilah = gelap ? p.surface : p.primaryBlue;
+    final isiBilah = gelap ? p.textDark : Colors.white;
 
     return ThemeData(
       useMaterial3: true,
+      brightness: kecerahan,
       fontFamily: fontFamily,
-      scaffoldBackgroundColor: AppColors.background,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.primaryBlue,
-        primary: AppColors.primaryBlue,
-        secondary: AppColors.accentYellow,
-        error: AppColors.danger,
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.primaryBlue,
-        foregroundColor: Colors.white,
+      scaffoldBackgroundColor: p.background,
+      colorScheme: skema,
+      extensions: <ThemeExtension<dynamic>>[p],
+      appBarTheme: AppBarTheme(
+        backgroundColor: latarBilah,
+        foregroundColor: isiBilah,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
+        titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: isiBilah),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryBlue,
+          backgroundColor: p.primaryBlue,
           foregroundColor: Colors.white,
           elevation: 0,
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
@@ -36,34 +62,36 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primaryBlue,
-          side: const BorderSide(color: AppColors.primaryBlue),
+          foregroundColor: p.primaryBlue,
+          side: BorderSide(color: p.primaryBlue),
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           shape: bentuk12,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.primaryBlue,
+          foregroundColor: p.primaryBlue,
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
-      inputDecorationTheme: appInputTheme(),
-      dividerTheme: const DividerThemeData(color: AppColors.divider, thickness: 1, space: 1),
+      inputDecorationTheme: appInputTheme(p),
+      dividerTheme: DividerThemeData(color: p.divider, thickness: 1, space: 1),
       dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        titleTextStyle: const TextStyle(
+        titleTextStyle: TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.w700,
-          color: AppColors.textDark,
+          color: p.textDark,
         ),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Colors.white,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,

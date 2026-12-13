@@ -100,16 +100,16 @@ class _LoginScreenState extends State<LoginScreen> {
     // Ukuran logo mengikuti tinggi keyboard secara langsung: makin tinggi keyboard naik,
     // makin kecil logonya, dan kembali membesar serempak saat keyboard turun.
     final kemajuan = (MediaQuery.of(context).viewInsets.bottom / 260).clamp(0.0, 1.0).toDouble();
-    const isiKolom = AppColors.background;
+    final isiKolom = AppColors.background;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.infoSoft, AppColors.background, Colors.white],
+            colors: AppColors.gradasiLatar,
             stops: [0.0, 0.45, 1.0],
           ),
         ),
@@ -156,12 +156,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                               color: AppColors.primaryBlue.withValues(alpha: 0.09),
                                               borderRadius: BorderRadius.circular(20),
                                             ),
-                                            child: const Text(
+                                            child: Text(
                                               'Temukan & Kelola Event Kampusmu',
                                               style: TextStyle(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w500,
-                                                color: Color(0xFF1E4FA8),
+                                                color: AppColors.primaryBlue,
                                               ),
                                             ),
                                           ),
@@ -181,12 +181,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(color: AppColors.infoSoft),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.primaryBlue.withValues(alpha: 0.08),
+                              color: AppColors.cahaya(AppColors.primaryBlue, 0.08),
                               blurRadius: 18,
                               offset: const Offset(0, 6),
                             ),

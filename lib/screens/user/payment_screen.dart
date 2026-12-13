@@ -186,7 +186,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             decoration: BoxDecoration(color: AppColors.warningSoft, borderRadius: BorderRadius.circular(16)),
             child: Text(
               habis ? 'Memeriksa pembayaran...' : 'Bayar dalam $_waktuLabel',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.warningDark),
             ),
           ),
           const SizedBox(height: 14),
@@ -194,17 +194,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(16),
               boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 14, offset: const Offset(0, 4))],
             ),
             child: Column(
               children: [
-                const Text('Total pembayaran', style: AppText.caption),
+                Text('Total pembayaran', style: AppText.caption),
                 const SizedBox(height: 4),
                 Text(
                   _ticket.payAmountLabel,
-                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.textDark),
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.textDark),
                 ),
                 const SizedBox(height: 14),
                 QrImageView(
@@ -224,7 +224,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          const Align(
+          Align(
             alignment: Alignment.centerLeft,
             child: Text(
               '1. Buka aplikasi e-wallet atau m-banking\n'
@@ -289,13 +289,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Text(
             keterangan,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, height: 1.5, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 13, height: 1.5, color: AppColors.textMuted),
           ),
           if (rincian) ...[
             const SizedBox(height: 22),
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
               child: Column(
                 children: [
                   _baris('Event', _ticket.eventTitle),

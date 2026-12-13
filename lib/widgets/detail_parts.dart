@@ -85,14 +85,14 @@ class ActionButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final VoidCallback onTap;
-  final Color color;
+  final Color? color;
 
   const ActionButton({
     super.key,
     required this.label,
     required this.icon,
     required this.onTap,
-    this.color = AppColors.primaryBlue,
+    this.color,
   });
 
   @override
@@ -104,7 +104,7 @@ class ActionButton extends StatelessWidget {
         icon: Icon(icon, size: 18),
         label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         style: ElevatedButton.styleFrom(
-          backgroundColor: color,
+          backgroundColor: color ?? AppColors.primaryBlue,
           foregroundColor: Colors.white,
           elevation: 0,
           minimumSize: const Size.fromHeight(46),
