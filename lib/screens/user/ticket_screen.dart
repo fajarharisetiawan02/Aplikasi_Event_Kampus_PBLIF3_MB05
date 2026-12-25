@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../../models/ticket_model.dart';
 import '../../services/ticket_service.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_nav.dart';
 import 'ticket_detail_screen.dart';
 import '../../widgets/event_image.dart';
 import '../../widgets/detail_parts.dart';
 import '../../widgets/state_views.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/app_dialog.dart';
 
 class TicketScreen extends StatefulWidget {
   const TicketScreen({super.key});
@@ -35,8 +37,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
     _timer = Timer.periodic(_jedaSegar, (_) => _segarkanDiam());
   }
 
-  // Pembaruan di latar: tanpa indikator memuat, galat diabaikan. Kalau ada tiket yang
-  // baru berubah menjadi hadir, peserta diberi tahu lewat snackbar.
+  // Beri tahu peserta kalau tiketnya baru dipindai.
   Future<void> _segarkanDiam() async {
     if (_sedangMuat || !mounted) return;
     _sedangMuat = true;
@@ -51,9 +52,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
         _futureTickets = Future.value(baru);
       });
       for (final t in hadirBaru) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Kehadiran di ${t.eventTitle} sudah tercatat'), behavior: SnackBarBehavior.floating),
-        );
+        tampilPesan(context, 'Kehadiran di ${t.eventTitle} sudah tercatat');
       }
     } catch (_) {
       // Coba lagi pada putaran berikutnya.
@@ -137,7 +136,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
               return TabBarView(
                 controller: _tabController,
                 children: [
-                  _buildTicketList(activeTickets, emptyText: 'Belum ada tiket aktif'),
+                  _buildTicketList(activeTickets, emptyText: 'Belum ada tiket aktif', cariEvent: true),
                   _buildTicketList(historyTickets, emptyText: 'Belum ada riwayat tiket'),
                 ],
               );
@@ -148,7 +147,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
     );
   }
 
-  Widget _buildTicketList(List<TicketModel> tickets, {required String emptyText}) {
+  Widget _buildTicketList(List<TicketModel> tickets, {required String emptyText, bool cariEvent = false}) {
     if (tickets.isEmpty) {
       return RefreshIndicator(
         onRefresh: _refresh,
@@ -157,7 +156,17 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
           children: [
             SizedBox(
               height: 320,
-              child: EmptyState(icon: Icons.confirmation_number_outlined, title: emptyText),
+              child: EmptyState(
+                icon: Icons.confirmation_number_outlined,
+                title: emptyText,
+                subtitle: cariEvent ? 'Daftar ke event untuk mendapatkan tiket.' : null,
+                action: cariEvent
+                    ? TextButton(
+                        onPressed: () => AppNav.tabRequest.value = 1,
+                        child: const Text('Jelajahi event'),
+                      )
+                    : null,
+              ),
             ),
           ],
         ),
@@ -213,7 +222,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textMuted),
+                        Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.textMuted),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
@@ -228,7 +237,7 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
+                        Icon(Icons.location_on_outlined, size: 14, color: AppColors.textMuted),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(ticket.eventLocation, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -254,6 +263,12 @@ class _TicketScreenState extends State<TicketScreen> with SingleTickerProviderSt
                           textColor: badgeColor,
                           bgColor: badgeColor.withValues(alpha: 0.12),
                         ),
+                        if (ticket.pengingat != null)
+                          StatusBadge(
+                            label: ticket.pengingat!,
+                            textColor: AppColors.accentOrange,
+                            bgColor: AppColors.accentOrange.withValues(alpha: 0.12),
+                          ),
                         if (ticket.jenis != null)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

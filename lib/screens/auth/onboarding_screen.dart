@@ -15,7 +15,7 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingItem {
   final IconData icon;
-  final List<IconData> pendamping; // tiga ikon kecil di sekitar ikon utama
+  final List<IconData> pendamping;
   final String title;
   final String description;
   final Color iconBgColor;
@@ -51,7 +51,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       pendamping: [Icons.qr_code_2_rounded, Icons.check_circle_rounded, Icons.payments_rounded],
       title: 'Pendaftaran Event dengan Mudah',
       description: 'Daftar event langsung dari HP, lengkapi pembayaran jika diperlukan, lalu dapatkan e-tiket berupa QR code untuk check-in di lokasi.',
-      iconBgColor: AppColors.accentYellow.withValues(alpha: 0.15),
+      iconBgColor: AppColors.accentOrange.withValues(alpha: 0.1),
       iconColor: AppColors.accentOrange,
     ),
     _OnboardingItem(
@@ -181,9 +181,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-// Ilustrasi onboarding dengan gerakan halus yang berulang pelan:
-// ikon kecil melayang, lingkaran latar "bernapas", dan ikon utama punya gerakan
-// sesuai artinya (mencari, tiket dikibaskan, siaran).
+// Animasi ilustrasi onboarding.
 class _IlustrasiOnboarding extends StatefulWidget {
   final _OnboardingItem item;
   final int jenis; // 0 mencari, 1 tiket, 2 siaran
@@ -314,7 +312,7 @@ class _IlustrasiOnboardingState extends State<_IlustrasiOnboarding> with SingleT
                 height: 104,
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(28),
+                  borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
                       color: AppColors.cahaya(item.iconColor, 0.22),

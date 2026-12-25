@@ -101,8 +101,7 @@ class OrganizerEvent {
     );
   }
 
-  // Yang dikirim ke API. Status hanya "draft" atau "diajukan" (pending);
-  // persetujuan sepenuhnya urusan admin di server.
+  // Status hanya draft atau diajukan, persetujuan di admin.
   Map<String, dynamic> toApi() {
     return {
       'judul': judul,

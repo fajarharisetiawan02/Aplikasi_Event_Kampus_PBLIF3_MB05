@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
-// Gaya teks baku (getter, karena warnanya mengikuti mode terang atau gelap). Ukuran yang dipakai di seluruh aplikasi:
-// 10, 11, 12, 13, 14, 16, 18, 22, 24, 26, 28, 30.
+// Gaya teks baku. Ukuran: 10, 11, 12, 13, 14, 16, 18, 22, 24, 26, 28, 30.
 class AppText {
   static TextStyle get pageTitle =>
       TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textDark);

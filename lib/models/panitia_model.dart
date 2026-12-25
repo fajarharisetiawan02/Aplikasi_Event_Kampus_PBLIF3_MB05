@@ -59,7 +59,7 @@ class PanitiaRingkasan {
   }
 }
 
-enum JenisScan { berhasil, sudahDipakai, belumLunas, dibatalkan, eventLain, tidakDikenali }
+enum JenisScan { berhasil, sudahDipakai, belumLunas, dibatalkan, eventLain, bukanHariEvent, tidakDikenali }
 
 // Hasil memindai satu QR tiket.
 class HasilScan {
@@ -93,6 +93,7 @@ class HasilScan {
         'belum_lunas' => JenisScan.belumLunas,
         'dibatalkan' => JenisScan.dibatalkan,
         'event_lain' => JenisScan.eventLain,
+        'bukan_hari_event' => JenisScan.bukanHariEvent,
         _ => JenisScan.tidakDikenali,
       },
       pesan: json['message'] ?? '',

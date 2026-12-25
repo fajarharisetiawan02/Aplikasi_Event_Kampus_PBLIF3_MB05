@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../models/event_model.dart';
 import '../../services/auth_service.dart' show AuthException;
@@ -35,12 +37,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _loading = true;
   String? _error;
 
+  // Dimuat ulang diam-diam supaya daftar event selalu mutakhir.
+  static const _jedaSegar = Duration(seconds: 20);
+  Timer? _segarOtomatis;
+  bool _sedangSegar = false;
+
   @override
   void initState() {
     super.initState();
     final awal = widget.kategoriAwal;
     if (awal != null && categories.contains(awal)) selectedCategory = awal;
     _loadEvents();
+    _segarOtomatis = Timer.periodic(_jedaSegar, (_) => _segarkanDiam());
     daftarKategori.addListener(_kategoriBerubah);
     muatKategori();
     // ikon cari berubah warna saat kolom aktif
@@ -64,10 +72,29 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   void dispose() {
+    _segarOtomatis?.cancel();
     daftarKategori.removeListener(_kategoriBerubah);
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
+  }
+
+  // Pembaruan di latar: tanpa indikator memuat, galat diabaikan dan data lama tetap tampil.
+  Future<void> _segarkanDiam() async {
+    if (_sedangSegar || _loading || !mounted) return;
+    _sedangSegar = true;
+    try {
+      final result = await EventService.getEvents();
+      if (!mounted) return;
+      setState(() {
+        events = result;
+        _error = null;
+      });
+    } catch (_) {
+      // Diabaikan, dicoba lagi nanti.
+    } finally {
+      _sedangSegar = false;
+    }
   }
 
   Future<void> _loadEvents() async {
@@ -122,7 +149,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
           child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            // HEADER
             SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -135,7 +161,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     ),
                     SizedBox(height: 4),
                     Text(
-                      'Temukan event menarik untuk kamu',
+                      'Temukan event menarik',
                       style: AppText.small,
                     ),
                   ],
@@ -143,7 +169,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
             ),
 
-            // SEARCH
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
@@ -166,7 +191,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       Icon(
                         Icons.search_rounded,
                         color: _searchFocus.hasFocus
-                            ? const Color(0xFF2563EB)
+                            ? AppColors.primaryBlue
                             : AppColors.textHint,
                       ),
                       const SizedBox(width: 10),
@@ -183,8 +208,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           decoration: InputDecoration(
                             isCollapsed: true,
                             filled: false,
-                            // Tema aplikasi memberi garis pada kolom isian. Di sini semuanya dimatikan
-                            // karena garis kolom sudah dibuat oleh kotak putih di luarnya.
+                            // Garis kolom dimatikan, sudah ada kotak di luarnya.
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
@@ -220,7 +244,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
             ),
 
-            // CATEGORY TITLE
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
@@ -240,7 +263,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
             ),
 
-            // CATEGORY
             SliverToBoxAdapter(
               child: SizedBox(
                 height: 45,
@@ -269,12 +291,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF2563EB)
+                              ? AppColors.primaryBlue
                               : AppColors.surface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: isSelected
-                                ? const Color(0xFF2563EB)
+                                ? AppColors.primaryBlue
                                 : AppColors.divider,
                           ),
                         ),
@@ -295,7 +317,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
             ),
 
-            // EVENT TITLE
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 28, 20, 14),
@@ -313,7 +334,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
             ),
 
-            // EVENT LIST
             if (_loading)
               const SliverToBoxAdapter(
                 child: Padding(
@@ -350,10 +370,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               color: AppColors.infoSoft,
                               borderRadius: BorderRadius.circular(24),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.event_busy_outlined,
                               size: 40,
-                              color: Color(0xFF2563EB),
+                              color: AppColors.primaryBlue,
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -415,7 +435,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  // EVENT CARD
   Widget _eventCard(EventModel event) {
     return Container(
       height: 125,
@@ -432,7 +451,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ),
       child: Row(
         children: [
-          // IMAGE
           ClipRRect(
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(16),
@@ -446,14 +464,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
           ),
 
-          // CONTENT
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // CATEGORY
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -461,23 +477,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.infoSoft,
-                      borderRadius: BorderRadius.circular(7),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       event.isLewat
                           ? '${event.kategori} · Selesai'
-                          : '${event.kategori} · ${event.isTiket ? 'Tiket' : (event.isTim ? 'Tim' : 'Daftar')}',
-                      style: const TextStyle(
+                          : '${event.kategori} · ${event.labelTipe}',
+                      style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF2563EB),
+                        color: AppColors.primaryBlue,
                       ),
                     ),
                   ),
 
                   const SizedBox(height: 6),
 
-                  // TITLE
                   Text(
                     event.judul,
                     maxLines: 1,
@@ -487,12 +502,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
                   const SizedBox(height: 6),
 
-                  // DATE
                   Row(
                     children: [
                       Icon(
                         Icons.calendar_today_outlined,
-                        size: 13,
+                        size: 14,
                         color: AppColors.textMuted,
                       ),
                       const SizedBox(width: 5),
@@ -511,12 +525,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
                   const SizedBox(height: 4),
 
-                  // LOCATION + PRICE
                   Row(
                     children: [
                       Icon(
                         Icons.location_on_outlined,
-                        size: 13,
+                        size: 14,
                         color: AppColors.textMuted,
                       ),
                       const SizedBox(width: 5),
@@ -537,7 +550,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           fontWeight: FontWeight.bold,
                           color: event.isGratis
                               ? AppColors.success
-                              : const Color(0xFF2563EB),
+                              : AppColors.primaryBlue,
                         ),
                       ),
                     ],

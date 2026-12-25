@@ -8,6 +8,7 @@ import '../../utils/app_colors.dart';
 import 'auth_widgets.dart';
 import 'login_screen.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/app_dialog.dart';
 
 // Layar memasukkan kode OTP 6 angka yang dikirim ke email saat daftar.
 class OtpScreen extends StatefulWidget {
@@ -65,9 +66,7 @@ class _OtpScreenState extends State<OtpScreen> {
   }
 
   void _pesan(String teks, {bool galat = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(teks), backgroundColor: galat ? AppColors.danger : AppColors.success),
-    );
+    tampilPesan(context, teks, galat: galat);
   }
 
   Future<void> _verifikasi() async {

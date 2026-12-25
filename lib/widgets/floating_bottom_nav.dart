@@ -83,7 +83,7 @@ class FloatingBottomNav extends StatelessWidget {
                           // Di mode gelap latar menu aktif dibuat redup agar tidak terlihat menyala.
                           ? Color.alphaBlend(AppColors.primaryBlue.withValues(alpha: 0.22), AppColors.surface)
                           : AppColors.primaryBlue,
-                  borderRadius: BorderRadius.circular(15),
+                  borderRadius: BorderRadius.circular(16),
                   boxShadow: selected && !gelap
                       ? [
                           BoxShadow(
@@ -96,7 +96,7 @@ class FloatingBottomNav extends StatelessWidget {
                 ),
                 child: Icon(
                   selected ? data.activeIcon : data.icon,
-                  size: 21,
+                  size: 20,
                   color: selected ? (gelap ? AppColors.primaryBlue : Colors.white) : AppColors.textMuted,
                 ),
               ),

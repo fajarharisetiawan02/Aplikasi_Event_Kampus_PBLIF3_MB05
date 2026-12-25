@@ -48,7 +48,7 @@ class PesertaModel {
     this.jenis,
   });
 
-  // Respons peserta dari server tidak memuat id event, jadi diisi dari event yang diminta.
+  // Respons server tidak memuat id event.
   factory PesertaModel.fromJson(Map<String, dynamic> json, {required int eventId}) {
     final p = Map<String, dynamic>.from(json['peserta'] ?? const {});
     return PesertaModel(

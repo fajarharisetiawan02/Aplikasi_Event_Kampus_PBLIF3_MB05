@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-
 import '../../utils/app_colors.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/app_dialog.dart';
 
-// Kontak tim. Ganti sesuai kontak yang akan ditampilkan.
-// Tombol WhatsApp baru muncul kalau nomor diisi (format 628xxxxxxxxxx, tanpa + dan spasi).
+// Kontak tim. WhatsApp format 628xxx, tombol muncul kalau diisi.
 const String kontakEmail = 'pblifmalame@gmail.com';
-const String kontakWhatsApp = '6289669022882';
+const String kontakWhatsApp = '6282173101271';
 
 class _Tanya {
   final String pertanyaan;
@@ -34,7 +33,16 @@ const _daftarTanya = <_Tanya>[
   _Tanya(
     'Bagaimana cara check-in di lokasi event?',
     'Tunjukkan QR code di halaman detail tiket kepada panitia. Setelah dipindai, status tiket berubah menjadi hadir '
-        'dan muncul pemberitahuan di layar kamu.',
+        'dan muncul pemberitahuan di layar Anda.',
+  ),
+  _Tanya(
+    'Apakah tiket bisa di-refund?',
+    'Bisa jika event dibatalkan penyelenggara. Ajukan refund dari halaman tiket, lalu admin mentransfer dananya. '
+        'Jika Anda membatalkan sendiri, tiket tidak dapat dikembalikan.',
+  ),
+  _Tanya(
+    'Kapan QR tiket bisa dipindai?',
+    'QR tiket hanya berlaku pada hari event dan hanya bisa dipindai satu kali. Salinan tiket juga dikirim ke email Anda.',
   ),
   _Tanya(
     'Bagaimana cara mendaftarkan tim?',
@@ -43,7 +51,7 @@ const _daftarTanya = <_Tanya>[
   ),
   _Tanya(
     'Bagaimana cara membuat event sendiri?',
-    'Buka Profil lalu pilih Ajukan jadi Penyelenggara. Setelah disetujui admin, kamu bisa membuat event, '
+    'Buka Profil lalu pilih Ajukan jadi Penyelenggara. Setelah disetujui admin, Anda bisa membuat event, '
         'mengelola peserta, dan menambahkan panitia dari dashboard penyelenggara.',
   ),
   _Tanya(
@@ -58,7 +66,7 @@ const _daftarTanya = <_Tanya>[
   _Tanya(
     'Apakah data saya aman?',
     'Data akun disimpan di server dan akses ke aplikasi memakai autentikasi. '
-        'Password tidak ditampilkan dan bisa kamu ganti kapan saja dari menu Profil.',
+        'Password tidak ditampilkan dan bisa Anda ganti kapan saja dari menu Profil.',
   ),
 ];
 
@@ -81,7 +89,7 @@ class _BantuanScreenState extends State<BantuanScreen> {
 
   void _pesan(String teks) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
+    tampilPesan(context, teks);
   }
 
   Future<void> _buka(Uri uri, String gagal) async {
@@ -94,20 +102,20 @@ class _BantuanScreenState extends State<BantuanScreen> {
   }
 
   void _email() => _buka(
-    Uri(
-      scheme: 'mailto',
-      path: kontakEmail,
-      queryParameters: {'subject': 'Bantuan EventIn'},
-    ),
-    'Tidak dapat membuka aplikasi email.',
-  );
+        Uri(
+          scheme: 'mailto',
+          path: kontakEmail,
+          queryParameters: {'subject': 'Bantuan EventIn'},
+        ),
+        'Tidak dapat membuka aplikasi email.',
+      );
 
   void _whatsApp() => _buka(
-    Uri.parse(
-      'https://wa.me/$kontakWhatsApp?text=${Uri.encodeComponent('Halo, saya butuh bantuan terkait aplikasi EventIn.')}',
-    ),
-    'Tidak dapat membuka WhatsApp.',
-  );
+        Uri.parse(
+          'https://wa.me/$kontakWhatsApp?text=${Uri.encodeComponent('Halo, saya butuh bantuan terkait aplikasi EventIn.')}',
+        ),
+        'Tidak dapat membuka WhatsApp.',
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -115,12 +123,8 @@ class _BantuanScreenState extends State<BantuanScreen> {
     final tampil = kata.isEmpty
         ? _daftarTanya
         : _daftarTanya
-              .where(
-                (t) =>
-                    t.pertanyaan.toLowerCase().contains(kata) ||
-                    t.jawaban.toLowerCase().contains(kata),
-              )
-              .toList();
+            .where((t) => t.pertanyaan.toLowerCase().contains(kata) || t.jawaban.toLowerCase().contains(kata))
+            .toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Bantuan')),
@@ -150,19 +154,16 @@ class _BantuanScreenState extends State<BantuanScreen> {
                   fillColor: AppColors.surface,
                   contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(color: AppColors.divider),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(color: AppColors.divider),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: AppColors.primaryBlue,
-                      width: 1.5,
-                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: AppColors.primaryBlue, width: 1.5),
                   ),
                 ),
               ),
@@ -175,16 +176,9 @@ class _BantuanScreenState extends State<BantuanScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.search_off_rounded,
-                              size: 48,
-                              color: AppColors.iconSoft,
-                            ),
+                            Icon(Icons.search_off_rounded, size: 48, color: AppColors.iconSoft),
                             const SizedBox(height: 12),
-                            Text(
-                              'Pertanyaan tidak ditemukan',
-                              style: AppText.subtitle,
-                            ),
+                            Text('Pertanyaan tidak ditemukan', style: AppText.subtitle),
                             const SizedBox(height: 4),
                             Text(
                               'Coba kata kunci lain, atau hubungi tim lewat tombol di bawah.',
@@ -208,49 +202,24 @@ class _BantuanScreenState extends State<BantuanScreen> {
                           child: Column(
                             children: [
                               for (var i = 0; i < tampil.length; i++) ...[
-                                if (i > 0)
-                                  Divider(
-                                    height: 1,
-                                    color: AppColors.surfaceMuted,
-                                  ),
+                                if (i > 0) Divider(height: 1, color: AppColors.surfaceMuted),
                                 Theme(
-                                  data: Theme.of(
-                                    context,
-                                  ).copyWith(dividerColor: Colors.transparent),
+                                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                                   child: ExpansionTile(
                                     key: PageStorageKey(tampil[i].pertanyaan),
-                                    tilePadding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 2,
-                                    ),
-                                    childrenPadding: const EdgeInsets.fromLTRB(
-                                      16,
-                                      0,
-                                      16,
-                                      16,
-                                    ),
-                                    expandedCrossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
                                     expandedAlignment: Alignment.centerLeft,
                                     // Item yang dibuka diberi latar biru tipis supaya mudah dikenali.
-                                    backgroundColor: AppColors.primaryBlue
-                                        .withValues(alpha: 0.06),
-                                    collapsedBackgroundColor:
-                                        Colors.transparent,
+                                    backgroundColor: AppColors.primaryBlue.withValues(alpha: 0.06),
+                                    collapsedBackgroundColor: Colors.transparent,
                                     shape: const Border(),
                                     collapsedShape: const Border(),
                                     iconColor: AppColors.primaryBlue,
                                     collapsedIconColor: AppColors.textHint,
-                                    title: Text(
-                                      tampil[i].pertanyaan,
-                                      style: AppText.subtitle,
-                                    ),
-                                    children: [
-                                      Text(
-                                        tampil[i].jawaban,
-                                        style: AppText.body,
-                                      ),
-                                    ],
+                                    title: Text(tampil[i].pertanyaan, style: AppText.subtitle),
+                                    children: [Text(tampil[i].jawaban, style: AppText.body)],
                                   ),
                                 ),
                               ],
@@ -276,18 +245,13 @@ class _BantuanScreenState extends State<BantuanScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: _email,
-                          icon: const Icon(
-                            Icons.mail_outline_rounded,
-                            size: 18,
-                          ),
+                          icon: const Icon(Icons.mail_outline_rounded, size: 18),
                           label: const Text('Email'),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
                             foregroundColor: AppColors.primaryBlue,
                             side: BorderSide(color: AppColors.primaryBlue),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                         ),
                       ),
@@ -296,16 +260,11 @@ class _BantuanScreenState extends State<BantuanScreen> {
                         Expanded(
                           child: ElevatedButton.icon(
                             onPressed: _whatsApp,
-                            icon: const Icon(
-                              Icons.chat_bubble_outline_rounded,
-                              size: 18,
-                            ),
+                            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
                             label: const Text('WhatsApp'),
                             style: ElevatedButton.styleFrom(
                               minimumSize: const Size.fromHeight(48),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
                           ),
                         ),

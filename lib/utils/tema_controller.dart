@@ -9,20 +9,23 @@ const bool kDarkModeAktif = true;
 class TemaController {
   static const _kunci = 'tema_mode';
 
-  static final ValueNotifier<ThemeMode> mode = ValueNotifier(ThemeMode.system);
+  // Sebelum pengguna memilih, aplikasi mulai dengan mode terang.
+  static const _awal = ThemeMode.light;
+
+  static final ValueNotifier<ThemeMode> mode = ValueNotifier(_awal);
 
   static Future<void> muat() async {
     final prefs = await SharedPreferences.getInstance();
     mode.value = switch (prefs.getString(_kunci)) {
       'terang' => ThemeMode.light,
       'gelap' => ThemeMode.dark,
-      _ => ThemeMode.system,
+      'sistem' => ThemeMode.system,
+      _ => _awal,
     };
   }
 
   static Future<void> atur(ThemeMode baru) async {
-    // Palet diganti lebih dulu dan semua widget ditandai dibangun ulang, lalu mode diubah.
-    // Dengan begitu satu frame saja sudah memakai warna yang benar (tidak ada kedipan).
+    // Palet diganti dulu baru mode, supaya tidak berkedip.
     final binding = WidgetsBinding.instance;
     final gelap = baru == ThemeMode.dark ||
         (baru == ThemeMode.system &&
@@ -51,8 +54,7 @@ class TemaController {
     WidgetsBinding.instance.rootElement?.visitChildren(bangun);
   }
 
-  // Dipanggil dari MaterialApp.builder: menyamakan AppColors dengan tema yang sedang tampil.
-  // Dipakai saat tema berganti tanpa lewat atur(), misalnya mode sistem berubah dari luar.
+  // Samakan AppColors dengan tema yang tampil.
   static void sinkron(BuildContext context) {
     final p = Theme.of(context).extension<AppPalette>() ?? AppPalette.terang;
     if (identical(p, AppPalette.aktif)) return;

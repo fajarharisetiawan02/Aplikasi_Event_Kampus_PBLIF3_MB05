@@ -1,6 +1,6 @@
 // Pengajuan menjadi penyelenggara milik akun ini (yang terakhir).
 class PengajuanSaya {
-  final String status; // menunggu, disetujui, ditolak, dicabut
+  final String status;
   final String organisasi;
   final String jabatan;
   final String? alasan;
@@ -30,7 +30,7 @@ class UserModel {
   final String nama;
   final String email;
   final String? noHp;
-  final String? nim; // Nomor Induk Mahasiswa
+  final String? nim;
   final List<String> roles; // contoh: ["user"], atau ["user", "event_organizer"]
   final bool isAdmin;
   final String? token;

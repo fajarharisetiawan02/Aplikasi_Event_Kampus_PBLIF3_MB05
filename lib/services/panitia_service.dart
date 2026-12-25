@@ -2,8 +2,6 @@ import '../models/panitia_model.dart';
 import 'api_client.dart';
 
 class PanitiaService {
-  // ===== Penyelenggara =====
-
   static Future<List<PanitiaModel>> daftar(int eventId) async {
     final body = await ApiClient.get('/events/$eventId/panitia');
     final list = body['data'] as List;
@@ -32,8 +30,6 @@ class PanitiaService {
   static Future<void> hapus(int eventId, int panitiaId) async {
     await ApiClient.delete('/events/$eventId/panitia/$panitiaId');
   }
-
-  // ===== Panitia =====
 
   static Future<PanitiaRingkasan> infoEvent() async {
     final body = await ApiClient.get('/panitia/event');

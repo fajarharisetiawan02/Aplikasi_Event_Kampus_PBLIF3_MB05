@@ -13,9 +13,9 @@ import '../../widgets/detail_parts.dart';
 import '../../widgets/event_image.dart';
 import '../../widgets/state_views.dart';
 import 'organizer_event_form_screen.dart';
+import '../../widgets/app_dialog.dart';
 
-// Detail event milik penyelenggara: info, statistik penjualan, ringkasan peserta, dan aksi.
-// Semua data diambil dari API (/my-events dan /events/{id}/participants).
+// Detail event: info, penjualan, peserta, dan aksi.
 class OrganizerEventDetailScreen extends StatefulWidget {
   final int eventId;
 
@@ -59,7 +59,6 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
 
   String _pesanGalat(Object e) => e is AuthException ? e.message : '$e';
 
-  // diam = pembaruan otomatis di latar: tanpa indikator memuat dan galat diabaikan.
   Future<void> _muat({bool diam = false}) async {
     if (_sedangMuat) return;
     _sedangMuat = true;
@@ -107,16 +106,10 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
     }
   }
 
-  void _pesan(String text) {
+  void _pesan(String text, {bool galat = false, bool peringatan = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
-    );
+    tampilPesan(context, text, galat: galat, peringatan: peringatan);
   }
-
-  // =========================
-  // AKSI
-  // =========================
 
   bool get _bisaEdit {
     final s = _event?.status;
@@ -145,7 +138,7 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
       _pesan('Event diajukan, menunggu persetujuan admin');
       await _muat();
     } catch (e) {
-      _pesan(_pesanGalat(e));
+      _pesan(_pesanGalat(e), galat: true);
     } finally {
       if (mounted) setState(() => _bekerja = false);
     }
@@ -155,21 +148,13 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
     final event = _event;
     if (event == null || _bekerja) return;
 
-    final ya = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        title: const Text('Hapus event'),
-        content: Text('Event "${event.judul}" akan dihapus. Lanjutkan?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Hapus', style: TextStyle(color: AppColors.danger)),
-          ),
-        ],
-      ),
+    final ya = await tampilKonfirmasi(
+      context,
+      judul: 'Hapus event?',
+      isi: 'Event "${event.judul}" akan dihapus. Lanjutkan?',
+      ikon: Icons.delete_outline_rounded,
+      warna: AppColors.danger,
+      labelYa: 'Hapus',
     );
     if (ya != true) return;
 
@@ -178,21 +163,18 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
       await hapusEvent(event.id);
       if (mounted) Navigator.pop(context, 'Event dihapus');
     } catch (e) {
-      _pesan(_pesanGalat(e));
+      _pesan(_pesanGalat(e), galat: true);
       if (mounted) setState(() => _bekerja = false);
     }
   }
-
-  // =========================
-  // BUILD
-  // =========================
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: _isi(),
-      bottomNavigationBar: _event == null ? null : _barAksi(_event!),
+      // Tanpa tombol apa pun (selesai dan ada peserta), bar bawah tidak ditampilkan.
+      bottomNavigationBar: _event == null || (_event!.terjual > 0 && !_bisaEdit) ? null : _barAksi(_event!),
     );
   }
 
@@ -226,7 +208,7 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
               decoration: BoxDecoration(
                 color: AppColors.background,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,10 +238,6 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
       ),
     );
   }
-
-  // =========================
-  // BAGIAN ATAS
-  // =========================
 
   Widget _banner(OrganizerEvent e) {
     return Stack(
@@ -412,10 +390,6 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
     );
   }
 
-  // =========================
-  // STATISTIK
-  // =========================
-
   Widget _statistik(OrganizerEvent e) {
     final hadir = _peserta.where((p) => p.status == StatusPeserta.hadir).length;
     final menunggu = _peserta.where((p) => p.status == StatusPeserta.menunggu).length;
@@ -553,10 +527,6 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
     );
   }
 
-  // =========================
-  // INFORMASI
-  // =========================
-
   Widget _judulBagian(String teks) {
     return Padding(
       padding: const EdgeInsets.only(left: 2, bottom: 10),
@@ -620,10 +590,6 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
       ),
     );
   }
-
-  // =========================
-  // PESERTA
-  // =========================
 
   // Peserta yang dibatalkan tidak dihitung.
   List<PesertaModel> get _pesertaAktif =>
@@ -729,10 +695,6 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
     );
   }
 
-  // =========================
-  // BAR AKSI
-  // =========================
-
   Widget _barAksi(OrganizerEvent e) {
     final draft = e.status == StatusEvent.draft;
 
@@ -745,7 +707,7 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
         ),
         child: Row(
           children: [
-            SizedBox(
+            if (e.terjual == 0) SizedBox(
               height: 48,
               width: 48,
               child: OutlinedButton(
@@ -760,7 +722,7 @@ class _OrganizerEventDetailScreenState extends State<OrganizerEventDetailScreen>
               ),
             ),
             if (_bisaEdit) ...[
-              const SizedBox(width: 10),
+              if (e.terjual == 0) const SizedBox(width: 10),
               Expanded(
                 child: SizedBox(
                   height: 48,

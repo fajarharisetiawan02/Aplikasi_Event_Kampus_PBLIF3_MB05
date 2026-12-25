@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../utils/app_colors.dart';
@@ -6,12 +8,15 @@ import 'explore_screen.dart';
 import 'profile_screen.dart';
 import 'event_detail_screen.dart';
 import '../../models/event_model.dart';
+import '../../models/ticket_model.dart';
 import '../../services/auth_service.dart' show AuthException;
 import '../../services/event_service.dart';
+import '../../services/ticket_service.dart';
 import '../../utils/app_nav.dart';
 import '../../utils/event_categories.dart';
 import '../../widgets/event_image.dart';
 import '../../widgets/floating_bottom_nav.dart';
+import '../../widgets/state_views.dart';
 import '../../widgets/notifikasi_widgets.dart';
 import '../../models/notifikasi_model.dart';
 import '../../utils/notifikasi_store.dart';
@@ -38,6 +43,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<EventModel> _events = [];
   bool _loading = true;
+
+  // Tiket aktif yang eventnya hari ini atau besok, untuk kartu pengingat.
+  List<TicketModel> _pengingat = [];
+
+  // Daftar event dimuat ulang diam-diam supaya event baru atau yang berubah langsung tampil.
+  static const _jedaSegar = Duration(seconds: 20);
+  Timer? _segarOtomatis;
+  bool _sedangSegar = false;
   String? _error;
 
   // Event yang belum lewat tanggalnya.
@@ -63,6 +76,40 @@ class _HomeScreenState extends State<HomeScreen> {
     muatKategori();
     NotifikasiStore.mulai();
     _loadEvents();
+    _muatPengingat();
+    _segarOtomatis = Timer.periodic(_jedaSegar, (_) => _segarkanDiam());
+  }
+
+  // Pengingat dihitung dari tiket yang sudah ada. Kalau gagal dimuat, kartunya tidak tampil.
+  Future<void> _muatPengingat() async {
+    try {
+      final tiket = await TicketService.getMyTickets();
+      if (!mounted) return;
+      final daftar = tiket.where((t) => t.pengingat != null).toList()
+        ..sort((a, b) => a.eventTanggal!.compareTo(b.eventTanggal!));
+      setState(() => _pengingat = daftar.take(2).toList());
+    } catch (_) {
+      // Diabaikan, dicoba lagi nanti.
+    }
+  }
+
+  // Pembaruan di latar: tanpa indikator memuat, galat diabaikan dan data lama tetap tampil.
+  Future<void> _segarkanDiam() async {
+    if (_sedangSegar || _loading || !mounted) return;
+    _sedangSegar = true;
+    try {
+      final events = await EventService.getEvents();
+      if (!mounted) return;
+      setState(() {
+        _events = events;
+        _error = null;
+      });
+      _muatPengingat();
+    } catch (_) {
+      // Diabaikan, dicoba lagi nanti.
+    } finally {
+      _sedangSegar = false;
+    }
   }
 
   void _bukaNotifikasi() {
@@ -74,6 +121,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Kabar soal tiket dan event yang dibatalkan membuka tab Tiket.
   bool _dariNotifikasi(Notifikasi n) {
+    if (n.untukProfil) {
+      AppNav.tabRequest.value = 3;
+      return true;
+    }
     if (!n.untukTiket) return false;
     AppNav.tabRequest.value = 2;
     return true;
@@ -87,6 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     AppNav.tabRequest.removeListener(_onTabRequest);
     daftarKategori.removeListener(_kategoriBerubah);
+    _segarOtomatis?.cancel();
     NotifikasiStore.berhenti();
     super.dispose();
   }
@@ -132,10 +184,10 @@ class _HomeScreenState extends State<HomeScreen> {
     _kategoriAwal = null;
 
     final List<Widget> pages = [
-      _buildHomeContent(), // index 0: Beranda
-      ExploreScreen(fokusCari: fokusCari, kategoriAwal: kategoriAwal), // index 1: Jelajah
-      const TicketScreen(), // index 2: Tiket
-      const ProfileScreen(), // index 3: Profil
+      _buildHomeContent(),
+      ExploreScreen(fokusCari: fokusCari, kategoriAwal: kategoriAwal),
+      const TicketScreen(),
+      const ProfileScreen(),
     ];
 
     return Scaffold(
@@ -144,10 +196,6 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: _buildBottomNavigation(),
     );
   }
-
-  // =========================
-  // HOME CONTENT
-  // =========================
 
   Widget _buildHomeContent() {
     if (_loading) {
@@ -190,10 +238,23 @@ class _HomeScreenState extends State<HomeScreen> {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          // HEADER
           SliverToBoxAdapter(child: _header()),
 
-          // KATEGORI
+          if (_pengingat.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < _pengingat.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      _kartuPengingat(_pengingat[i]),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
@@ -237,7 +298,6 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(child: _emptyEvents())
           else
             ...[
-          // EVENT PILIHAN
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
@@ -257,7 +317,8 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Padding(
               padding: const EdgeInsets.only(top: 14),
               child: SizedBox(
-                height: 256,
+                // Tinggi ikut ukuran huruf di HP, supaya teks kartu tidak meluber saat huruf diperbesar.
+                height: 256 + (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.0).toDouble() * 80,
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   scrollDirection: Axis.horizontal,
@@ -274,7 +335,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          // EVENT TERBARU
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 14),
@@ -309,15 +369,62 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // =========================
-  // HEADER BERANDA
-  // =========================
-
   static Color get _warnaGratis => AppColors.success;
+
+  // Kartu pengingat: "Besok: Seminar X, 08.00". Ketuk untuk membuka tab Tiket.
+  Widget _kartuPengingat(TicketModel t) {
+    final jam = t.eventTime == '-' ? '' : ', ${t.eventTime.length >= 5 ? t.eventTime.substring(0, 5) : t.eventTime}';
+    final hariIni = t.pengingat == 'Hari ini';
+
+    return GestureDetector(
+      onTap: () => setState(() => _selectedIndex = 2),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.accentOrange.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.accentOrange.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.notifications_active_outlined, size: 20, color: AppColors.accentOrange),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hariIni ? 'Event Anda hari ini' : 'Event Anda besok',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.accentOrange),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${t.eventTitle}$jam',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.itemTitle,
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _header() {
     final nama = (widget.userName ?? '').trim();
-    final panggilan = nama.isEmpty ? 'Kamu' : nama.split(' ').first;
+    final panggilan = nama.isEmpty ? 'Anda' : nama.split(' ').first;
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -330,11 +437,11 @@ class _HomeScreenState extends State<HomeScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1D4ED8), AppColors.primaryBlue],
+          colors: [AppColors.biruTua, AppColors.primaryBlue],
         ),
         borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
+          bottomLeft: Radius.circular(24),
+          bottomRight: Radius.circular(24),
         ),
       ),
       child: Column(
@@ -374,9 +481,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       'Mau ikut event apa hari ini?',
-                      style: TextStyle(fontSize: 12, color: Color(0xFFDBEAFE)),
+                      style: TextStyle(fontSize: 12, color: AppColors.biruPucat),
                     ),
                   ],
                 ),
@@ -433,7 +540,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Penanda jenis event: Tiket / Daftar / Tim.
   Widget _tipeChip(EventModel event) {
-    final label = event.isTiket ? 'Tiket' : (event.isTim ? 'Tim' : 'Daftar');
+    final label = event.labelTipe;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -451,35 +558,20 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // =========================
-  // TAMPILAN KOSONG
-  // =========================
-
   Widget _emptyEvents() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 60, 20, 0),
-      child: Column(
-        children: [
-          Icon(Icons.event_busy_outlined, size: 56, color: AppColors.iconSoft),
-          const SizedBox(height: 12),
-          Text(
-            'Belum ada event',
-            style: AppText.sectionTitle,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Event yang sudah disetujui akan muncul di sini.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textMuted),
-          ),
-        ],
+      padding: const EdgeInsets.only(top: 48),
+      child: EmptyState(
+        icon: Icons.event_busy_outlined,
+        title: 'Belum ada event yang bisa diikuti',
+        subtitle: 'Event yang sudah disetujui dan masih berjalan akan muncul di sini.',
+        action: TextButton(
+          onPressed: () => setState(() => _selectedIndex = 1),
+          child: const Text('Lihat semua event'),
+        ),
       ),
     );
   }
-
-  // =========================
-  // SECTION TITLE
-  // =========================
 
   Widget _sectionTitle({
     required String title,
@@ -507,10 +599,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     );
   }
-
-  // =========================
-  // CATEGORY
-  // =========================
 
   Widget _categoryItem(Map<String, dynamic> category, {required VoidCallback onTap}) {
     return Material(
@@ -555,10 +643,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-
-  // =========================
-  // EVENT CARD BESAR
-  // =========================
 
   Widget _eventCard(EventModel event) {
     final bool isGratis = event.isGratis;
@@ -682,10 +766,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // =========================
-  // EVENT CARD KECIL
-  // =========================
-
   Widget _smallEventCard(EventModel event) {
     final bool isGratis = event.isGratis;
 
@@ -714,7 +794,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -751,7 +831,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          event.isTiket ? 'Tiket' : (event.isTim ? 'Tim' : 'Daftar'),
+                          event.labelTipe,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
@@ -773,10 +853,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-
-  // =========================
-  // BOTTOM NAVIGATION
-  // =========================
 
   static const _menu = <NavItemData>[
     NavItemData(Icons.home_outlined, Icons.home_rounded, 'Beranda'),

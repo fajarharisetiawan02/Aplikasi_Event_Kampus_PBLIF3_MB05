@@ -1,8 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-// Data peserta untuk tampilan penyelenggara (belum terhubung ke backend).
-// Dipakai bersama oleh layar Peserta dan layar Scan, jadi saat pembayaran
-// diterima lewat scan, daftar peserta ikut berubah.
+// Data peserta di sisi penyelenggara.
 
 enum StatusPeserta { menunggu, lunas, hadir, batal }
 

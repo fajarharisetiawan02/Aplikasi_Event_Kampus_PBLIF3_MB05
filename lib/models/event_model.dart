@@ -81,7 +81,7 @@ class EventModel {
   final String tipe; // tiket, daftar, atau tim
   final int? minAnggota;
   final int? maxAnggota;
-  final List<JenisTiket> jenisTiket; // kosong = event memakai satu harga dan satu kuota
+  final List<JenisTiket> jenisTiket;
 
   EventModel({
     required this.id,
@@ -130,6 +130,9 @@ class EventModel {
 
   bool get isTiket => tipe == 'tiket';
   bool get isTim => tipe == 'tim';
+
+  // Jenis event: Tiket, Tim, atau Daftar.
+  String get labelTipe => isTiket ? 'Tiket' : (isTim ? 'Tim' : 'Daftar');
 
   int get sisaKuota => kuota - kuotaTerjual;
   bool get isGratis => harga == 0;
