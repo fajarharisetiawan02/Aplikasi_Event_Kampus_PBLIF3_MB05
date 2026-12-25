@@ -17,22 +17,20 @@ class NotifikasiStore {
     _timer = Timer.periodic(_jeda, (_) => muat());
   }
 
-  // Dipanggil saat layar utama ditutup (termasuk saat keluar akun). Angka dikosongkan
-  // supaya akun berikutnya tidak melihat angka milik akun sebelumnya.
+  // Kosongkan angka supaya tidak terbawa ke akun berikutnya.
   static void berhenti() {
     _timer?.cancel();
     _timer = null;
     belumDibaca.value = 0;
   }
 
-  // Diam-diam: kalau gagal, angka lama tetap tampil.
   static Future<void> muat() async {
     if (_sedangMuat) return;
     _sedangMuat = true;
     try {
       setel(await NotifikasiService.jumlah());
     } catch (_) {
-      // abaikan, dicoba lagi pada putaran berikutnya
+      // Diabaikan, dicoba lagi nanti.
     } finally {
       _sedangMuat = false;
     }

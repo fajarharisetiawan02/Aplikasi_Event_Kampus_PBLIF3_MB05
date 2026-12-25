@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../../models/penarikan_model.dart';
+import '../../models/refund_model.dart';
 import '../../models/ticket_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ticket_service.dart';
@@ -9,6 +11,8 @@ import '../../utils/app_colors.dart';
 import '../../widgets/event_image.dart';
 import 'payment_screen.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/app_dialog.dart';
+import 'refund_form.dart';
 
 class TicketDetailScreen extends StatefulWidget {
   final TicketModel ticket;
@@ -23,8 +27,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   late TicketModel _ticket = widget.ticket;
   bool _cancelling = false;
 
-  // Selama tiket aktif, statusnya dicek tiap beberapa detik. Begitu panitia memindai QR,
-  // tiket berubah menjadi "digunakan" dan peserta langsung diberi tahu tanpa refresh.
+  // Status dicek berkala supaya hasil scan panitia langsung terlihat.
   static const _jedaCek = Duration(seconds: 3);
   Timer? _timer;
   bool _mengecek = false;
@@ -42,13 +45,17 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   }
 
   Future<void> _cekStatus() async {
-    if (_mengecek || _ticket.status != TicketStatus.aktif) return;
+    // Tetap memeriksa selama tiket aktif, atau selama refund masih menunggu diproses admin.
+    final refundMenunggu = _ticket.refund?.status == StatusRefund.menunggu;
+    if (_mengecek || (_ticket.status != TicketStatus.aktif && !refundMenunggu)) return;
     _mengecek = true;
     try {
       final baru = await TicketService.status(_ticket.registrationId);
-      if (!mounted || baru.status == _ticket.status) return;
+      final statusBerubah = baru.status != _ticket.status;
+      final refundBerubah = baru.refund?.status != _ticket.refund?.status;
+      if (!mounted || (!statusBerubah && !refundBerubah)) return;
       setState(() => _ticket = baru);
-      if (baru.status == TicketStatus.digunakan) _tampilkanHadir();
+      if (statusBerubah && baru.status == TicketStatus.digunakan) _tampilkanHadir();
     } catch (_) {
       // Pengecekan di latar: kalau gagal, coba lagi pada putaran berikutnya.
     } finally {
@@ -58,39 +65,10 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
 
   void _tampilkanHadir() {
     HapticFeedback.mediumImpact();
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.check_circle_rounded, size: 64, color: AppColors.success),
-            const SizedBox(height: 16),
-            Text(
-              'Kehadiran tercatat',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textDark),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Kamu sudah check-in di ${_ticket.eventTitle}. Selamat menikmati acara!',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
-            ),
-          ],
-        ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Oke'),
-          ),
-        ],
-      ),
+    tampilPopupBerhasil(
+      context,
+      judul: 'Kehadiran tercatat',
+      pesan: 'Anda sudah check-in di ${_ticket.eventTitle}. Selamat menikmati acara!',
     );
   }
 
@@ -123,24 +101,34 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     }
   }
 
-  Future<void> _cancel() async {
-    final yakin = await showDialog<bool>(
+  Future<void> _ajukanRefund() async {
+    final berhasil = await showModalBottomSheet<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Batalkan Pendaftaran'),
-        content: const Text('Pendaftaran ini akan dibatalkan dan kuota dikembalikan. Lanjutkan?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Tidak')),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Batalkan'),
-          ),
-        ],
-      ),
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => FormRefund(ticket: _ticket),
+    );
+    if (berhasil != true || !mounted) return;
+    tampilPesan(context, 'Pengajuan refund dikirim. Menunggu diproses admin.');
+
+    try {
+      final baru = await TicketService.status(_ticket.registrationId);
+      if (mounted) setState(() => _ticket = baru);
+    } on AuthException {
+      // Tetap tampilkan data terakhir kalau pembaruan gagal.
+    }
+  }
+
+  Future<void> _cancel() async {
+    final yakin = await tampilKonfirmasi(
+      context,
+      judul: 'Batalkan pendaftaran?',
+      isi: 'Pendaftaran ini akan dibatalkan dan kuota dikembalikan. Lanjutkan?',
+      ikon: Icons.cancel_outlined,
+      warna: AppColors.danger,
+      labelYa: 'Batalkan',
+      labelBatal: 'Tidak',
     );
 
     if (yakin != true) return;
@@ -151,14 +139,10 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       final updated = await TicketService.cancel(_ticket.registrationId);
       if (!mounted) return;
       setState(() => _ticket = updated);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pendaftaran dibatalkan')),
-      );
+      tampilPesan(context, 'Pendaftaran dibatalkan', peringatan: true);
     } on AuthException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-      );
+      tampilPesan(context, e.message, galat: true);
     } finally {
       if (mounted) setState(() => _cancelling = false);
     }
@@ -309,6 +293,22 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 ),
               ),
             ],
+            if (ticket.refund != null) ...[
+              const SizedBox(height: 16),
+              _kartuRefund(ticket.refund!),
+            ],
+            if (ticket.bisaRefund) ...[
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: _ajukanRefund,
+                  icon: const Icon(Icons.currency_exchange_rounded),
+                  label: const Text('Ajukan refund'),
+                ),
+              ),
+            ],
             if (ticket.bisaDibatalkan) ...[
               const SizedBox(height: 16),
               SizedBox(
@@ -346,9 +346,61 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
         return 'Acara sudah lewat';
       case TicketStatus.dibatalkan:
         return ticket.eventDibatalkan
-            ? 'Event ini dibatalkan oleh admin${(ticket.alasanBatal ?? '').trim().isEmpty ? '' : ': ${ticket.alasanBatal!.trim()}'}. Hubungi penyelenggara untuk pengembalian dana.'
+            ? 'Event ini dibatalkan oleh admin${(ticket.alasanBatal ?? '').trim().isEmpty ? '' : ': ${ticket.alasanBatal!.trim()}'}.${ticket.totalHarga == 0 ? '' : ticket.metode == 'qris' ? ' Tiket QRIS yang sudah dibayar bisa diajukan refund.' : ' Hubungi penyelenggara untuk pengembalian dana.'}'
             : 'Pendaftaran ini sudah dibatalkan';
     }
+  }
+
+  // Status pengajuan refund: menunggu, selesai (dengan referensi transfer), atau ditolak (dengan alasan).
+  Widget _kartuRefund(Refund r) {
+    final warna = switch (r.status) {
+      StatusRefund.menunggu => AppColors.accentOrange,
+      StatusRefund.selesai => AppColors.success,
+      StatusRefund.ditolak => AppColors.danger,
+    };
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Refund ${r.nominalLabel}', style: AppText.itemTitle)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: warna.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                child: Text(
+                  r.statusLabel,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: warna),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text('${r.bank} ${r.nomorRekening} a.n. ${r.atasNama}', style: AppText.small),
+          Text('Diajukan ${waktuPenarikan(r.dibuat)}', style: AppText.small),
+          if (r.status == StatusRefund.menunggu) ...[
+            const SizedBox(height: 6),
+            Text('Admin akan memeriksa lalu mentransfer dananya.', style: AppText.caption),
+          ],
+          if (r.status == StatusRefund.selesai && r.referensi != null) ...[
+            const SizedBox(height: 6),
+            Text('Referensi transfer: ${r.referensi}', style: AppText.caption),
+          ],
+          if (r.status == StatusRefund.ditolak && r.catatanAdmin != null) ...[
+            const SizedBox(height: 6),
+            Text('Alasan: ${r.catatanAdmin}', style: AppText.caption),
+          ],
+        ],
+      ),
+    );
   }
 
   // Daftar anggota tim, satu baris per orang. Anggota pertama adalah ketua.

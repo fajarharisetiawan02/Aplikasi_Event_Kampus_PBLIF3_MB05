@@ -3,7 +3,7 @@ int _int(dynamic v) => (v as num?)?.toInt() ?? 0;
 class EventRingkas {
   final int id;
   final String judul;
-  final String tanggal; // format yyyy-MM-dd dari server
+  final String tanggal;
   final String lokasi;
   final String? banner;
   final String status;

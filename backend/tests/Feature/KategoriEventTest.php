@@ -212,6 +212,7 @@ class KategoriEventTest extends TestCase
             'judul' => 'Lomba Uji',
             'deskripsi' => 'Deskripsi lomba',
             'kategori' => $kategori,
+            'banner_url' => 'https://contoh.test/banner.jpg',
             'tanggal' => now()->addDays(14)->toDateString(),
             'lokasi' => 'Lapangan',
             'harga' => 0,

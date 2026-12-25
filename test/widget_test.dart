@@ -20,5 +20,10 @@ void main() {
 
     // Cukup pastikan tidak ada exception saat build.
     expect(find.byType(MaterialApp), findsOneWidget);
+
+    // Splash menunggu 3 detik sebelum pindah halaman. Layarnya dilepas dulu lalu timernya
+    // dihabiskan, supaya test selesai tanpa timer yang masih menggantung.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
   });
 }

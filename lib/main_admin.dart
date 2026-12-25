@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
-import 'screens/admin/admin_login_screen.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
+import 'screens/admin/admin_gerbang.dart';
+import 'utils/admin_alamat.dart';
 import 'utils/app_theme.dart';
 import 'utils/tema_controller.dart';
 
 // Pintu masuk admin (web). Jalankan dengan:
 //   flutter run -t lib/main_admin.dart -d chrome
 Future<void> main() async {
+  // Alamat tanpa tanda # (misalnya /keuangan/refund), bukan /#/keuangan/refund.
+  usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
   await TemaController.muat();
   runApp(const AdminApp());
 }
 
-// Teks dibuat rapat seperti web pada umumnya (tanpa jarak antarhuruf bawaan Material).
+// Tanpa jarak antarhuruf bawaan Material.
 TextTheme _rapat(TextTheme t) {
   TextStyle? r(TextStyle? s) => s?.copyWith(letterSpacing: 0);
   return t.copyWith(
@@ -33,13 +37,15 @@ TextTheme _rapat(TextTheme t) {
   );
 }
 
+final _pengurai = PenguraiAlamatAdmin();
+final _pengelola = PengelolaAlamatAdmin(awal: const AdminGerbang());
+
 class AdminApp extends StatelessWidget {
   const AdminApp({super.key});
 
-  // DM Sans (dibundel); kalau ada huruf yang tidak tersedia, jatuh ke Inter.
-  // Teks dibuat rapat seperti web, selebihnya memakai tema yang sama dengan aplikasi mobile.
+  // DM Sans, cadangannya Inter.
   ThemeData _sesuaikan(ThemeData tema) {
-    // Tombol memudarkan warnanya 200 ms saat tema berganti; dimatikan supaya langsung berganti.
+    // Matikan animasi tombol saat ganti tema.
     ButtonStyle tanpaAnimasi(ButtonStyle? gaya) => (gaya ?? const ButtonStyle()).copyWith(animationDuration: Duration.zero);
 
     final dasar = tema.copyWith(
@@ -58,19 +64,19 @@ class AdminApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: TemaController.mode,
       builder: (context, mode, _) {
-        return MaterialApp(
+        return MaterialApp.router(
           title: 'EventIn Admin',
           debugShowCheckedModeBanner: false,
           theme: _sesuaikan(AppTheme.light(fontFamily: 'DM Sans')),
           darkTheme: _sesuaikan(AppTheme.dark(fontFamily: 'DM Sans')),
           themeMode: kDarkModeAktif ? mode : ThemeMode.light,
-          // Ganti tema langsung, tanpa animasi, supaya warna AppColors ikut berganti serempak.
           themeAnimationDuration: Duration.zero,
           builder: (context, child) {
             TemaController.sinkron(context);
             return child ?? const SizedBox.shrink();
           },
-          home: const AdminLoginScreen(),
+          routeInformationParser: _pengurai,
+          routerDelegate: _pengelola,
         );
       },
     );

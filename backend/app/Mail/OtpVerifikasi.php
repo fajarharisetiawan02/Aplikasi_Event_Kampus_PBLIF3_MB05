@@ -17,7 +17,7 @@ class OtpVerifikasi extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Kode verifikasi EventIn');
+        return new Envelope(subject: 'Kode verifikasi');
     }
 
     public function content(): Content

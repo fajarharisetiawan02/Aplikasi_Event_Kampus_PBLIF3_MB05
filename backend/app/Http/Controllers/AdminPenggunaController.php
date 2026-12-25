@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\PanitiaKadaluarsa;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,8 @@ class AdminPenggunaController extends Controller
         if (! $request->user()->is_admin) {
             return $this->forbidden();
         }
+
+        PanitiaKadaluarsa::hapus();
 
         $pengguna = User::whereNull('otp_hash')->orderBy('id')->get();
 

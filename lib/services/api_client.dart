@@ -5,22 +5,25 @@ import 'auth_service.dart';
 
 // Pembungkus request ke API untuk endpoint selain akun. Token diambil dari AuthService.
 class ApiClient {
-  static const Duration _timeout = Duration(seconds: 15);
+  static const Duration _timeout = Duration(seconds: 40);
+
+  // Satu koneksi dipakai bersama.
+  static final http.Client _klien = http.Client();
 
   static Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) {
-    return _send((headers) => http.get(_uri(path, query), headers: headers));
+    return _send((headers) => _klien.get(_uri(path, query), headers: headers));
   }
 
   static Future<Map<String, dynamic>> post(String path, {Map<String, dynamic>? body}) {
-    return _send((headers) => http.post(_uri(path), headers: headers, body: jsonEncode(body ?? {})));
+    return _send((headers) => _klien.post(_uri(path), headers: headers, body: jsonEncode(body ?? {})));
   }
 
   static Future<Map<String, dynamic>> put(String path, {Map<String, dynamic>? body}) {
-    return _send((headers) => http.put(_uri(path), headers: headers, body: jsonEncode(body ?? {})));
+    return _send((headers) => _klien.put(_uri(path), headers: headers, body: jsonEncode(body ?? {})));
   }
 
   static Future<Map<String, dynamic>> delete(String path) {
-    return _send((headers) => http.delete(_uri(path), headers: headers));
+    return _send((headers) => _klien.delete(_uri(path), headers: headers));
   }
 
   // Unggah satu file (multipart). Dipakai untuk banner event.
@@ -37,7 +40,7 @@ class ApiClient {
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
 
     try {
-      final streamed = await request.send().timeout(const Duration(seconds: 60));
+      final streamed = await _klien.send(request).timeout(const Duration(seconds: 60));
       final res = await http.Response.fromStream(streamed);
       final body = res.body.isNotEmpty
           ? jsonDecode(res.body) as Map<String, dynamic>

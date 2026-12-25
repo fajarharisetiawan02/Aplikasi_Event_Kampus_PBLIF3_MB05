@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\Panitia;
 use App\Models\Registration;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -14,6 +15,19 @@ use Tests\TestCase;
 class PanitiaTest extends TestCase
 {
     use RefreshDatabase;
+
+    // Event contoh bertanggal 20 Desember 2026, dan tiket hanya bisa dipindai pada hari itu.
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow(Carbon::parse('2026-12-20 10:00:00', 'Asia/Jakarta'));
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
 
     private function user(string $email, array $extra = []): User
     {
@@ -360,5 +374,112 @@ class PanitiaTest extends TestCase
         $this->actingAs($pan, 'sanctum')->getJson('/api/panitia/event')->assertOk()
             ->assertJsonPath('data.event.id', $event->id)->assertJsonPath('data.hadir', 1)->assertJsonPath('data.total', 2);
         $this->actingAs($pan, 'sanctum')->getJson('/api/panitia/hadir')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_hapus_event_menghapus_akun_panitianya_dan_emailnya_bebas(): void
+    {
+        $eo = $this->eo();
+        $event = $this->event($eo);
+        $panitia = $this->tambah($eo, $event);
+        $userId = $panitia->user_id;
+        $email = $panitia->user->email;
+
+        $this->actingAs($eo, 'sanctum')->deleteJson("/api/events/{$event->id}")->assertOk();
+
+        $this->assertDatabaseMissing('users', ['id' => $userId]);
+        $this->assertDatabaseMissing('panitia', ['id' => $panitia->id]);
+
+        // Email yang sama bisa dipakai lagi untuk panitia event lain.
+        $lain = $this->event($eo);
+        $this->actingAs($eo, 'sanctum')->postJson("/api/events/{$lain->id}/panitia", [
+            'nama' => 'Panitia Baru', 'email' => $email, 'no_hp' => '081234567890',
+        ])->assertCreated();
+    }
+
+    public function test_event_yang_sudah_punya_peserta_tidak_bisa_dihapus(): void
+    {
+        $eo = $this->eo();
+        $event = $this->event($eo);
+        $this->tiket($event, 'lunas');
+
+        $this->actingAs($eo, 'sanctum')->deleteJson("/api/events/{$event->id}")->assertStatus(422);
+
+        $this->assertDatabaseHas('events', ['id' => $event->id]);
+        $this->assertDatabaseHas('registrations', ['event_id' => $event->id]);
+    }
+
+    public function test_event_yang_pendaftarannya_dibatalkan_semua_masih_bisa_dihapus(): void
+    {
+        $eo = $this->eo();
+        $event = $this->event($eo);
+        $this->tiket($event, 'dibatalkan');
+
+        $this->actingAs($eo, 'sanctum')->deleteJson("/api/events/{$event->id}")->assertOk();
+
+        $this->assertDatabaseMissing('events', ['id' => $event->id]);
+    }
+
+    public function test_perintah_bersihkan_hanya_menghapus_akun_panitia_tanpa_event(): void
+    {
+        $eo = $this->eo();
+        $event = $this->event($eo);
+        $aktif = $this->tambah($eo, $event);
+        $yatim = $this->user('yatim@tes.test', ['roles' => ['panitia']]);
+        $mahasiswa = $this->user('mhs@tes.test');
+
+        $this->artisan('panitia:bersihkan')->assertSuccessful();
+        $this->assertDatabaseHas('users', ['id' => $yatim->id]); // tanpa --hapus hanya menampilkan
+
+        $this->artisan('panitia:bersihkan', ['--hapus' => true])->assertSuccessful();
+
+        $this->assertDatabaseMissing('users', ['id' => $yatim->id]);
+        $this->assertDatabaseHas('users', ['id' => $aktif->user_id]);
+        $this->assertDatabaseHas('users', ['id' => $mahasiswa->id]);
+    }
+
+    public function test_perintah_daftar_menampilkan_panitia_dan_event_yang_dijaga(): void
+    {
+        $eo = $this->eo();
+        $event = $this->event($eo);
+        $panitia = $this->tambah($eo, $event);
+
+        $this->artisan('panitia:daftar')
+            ->expectsOutputToContain($panitia->user->email)
+            ->assertSuccessful();
+    }
+
+    public function test_akun_panitia_dihapus_otomatis_sehari_setelah_event(): void
+    {
+        $eo = $this->eo();
+        $event = $this->event($eo); // 20 Des 2026, hari ini pada tes ini
+        $panitia = $this->tambah($eo, $event);
+        $userId = $panitia->user_id;
+        $email = $panitia->user->email;
+
+        // Pada hari event akunnya masih ada.
+        $this->actingAs($eo, 'sanctum')->getJson("/api/events/{$event->id}/panitia")->assertOk();
+        $this->assertDatabaseHas('users', ['id' => $userId]);
+
+        // Sehari sesudahnya akunnya terhapus, dan emailnya bebas dipakai lagi.
+        Carbon::setTestNow(Carbon::parse('2026-12-21 08:00:00', 'Asia/Jakarta'));
+        $this->actingAs($eo, 'sanctum')->getJson("/api/events/{$event->id}/panitia")->assertOk()->assertJsonCount(0, 'data');
+        $this->assertDatabaseMissing('users', ['id' => $userId]);
+
+        $lain = $this->event($eo, ['tanggal' => '2026-12-30']);
+        Mail::fake();
+        $this->actingAs($eo, 'sanctum')->postJson("/api/events/{$lain->id}/panitia", $this->data(['email' => $email]))->assertCreated();
+    }
+
+    public function test_panitia_event_yang_sudah_lewat_tidak_bisa_login(): void
+    {
+        $eo = $this->eo();
+        $event = $this->event($eo);
+        $this->tambah($eo, $event);
+        $password = $this->passwordDariEmail();
+        $email = Panitia::firstOrFail()->user->email;
+
+        Carbon::setTestNow(Carbon::parse('2026-12-21 08:00:00', 'Asia/Jakarta'));
+
+        $this->postJson('/api/login', ['email' => $email, 'password' => $password])->assertUnauthorized();
     }
 }

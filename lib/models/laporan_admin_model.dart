@@ -7,7 +7,7 @@ class LaporanBaris {
   final String kategori;
   final String penyelenggara;
   final DateTime? tanggal;
-  final String status; // published atau cancelled
+  final String status;
   final int kuota;
   final int tiketTerjual;
   final int hadir;

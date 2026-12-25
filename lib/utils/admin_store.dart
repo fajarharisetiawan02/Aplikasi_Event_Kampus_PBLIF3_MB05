@@ -24,6 +24,14 @@ class Pengajuan {
   final String tanggal;
   final StatusPengajuan status;
 
+  // Hanya terisi untuk penyelenggara aktif: yang menghalangi pencabutan perannya.
+  final int eventBerjalan;
+  final int saldo;
+  final bool bisaDicabut;
+
+  // Permintaan kembali jadi mahasiswa yang menunggu keputusan, kalau ada.
+  final PermintaanKembaliAdmin? permintaanKembali;
+
   const Pengajuan({
     required this.id,
     required this.nama,
@@ -34,10 +42,15 @@ class Pengajuan {
     this.jabatan = '',
     this.buktiUrl,
     this.alasan,
+    this.eventBerjalan = 0,
+    this.saldo = 0,
+    this.bisaDicabut = true,
+    this.permintaanKembali,
   });
 
   factory Pengajuan.fromJson(Map<String, dynamic> json) {
     final pemohon = Map<String, dynamic>.from(json['pemohon'] ?? {});
+    final ringkasan = json['ringkasan'] is Map ? Map<String, dynamic>.from(json['ringkasan']) : const <String, dynamic>{};
     return Pengajuan(
       id: '${json['id']}',
       nama: pemohon['nama'] ?? '-',
@@ -51,6 +64,29 @@ class Pengajuan {
         (s) => s.name == json['status'],
         orElse: () => StatusPengajuan.menunggu,
       ),
+      eventBerjalan: (ringkasan['event_berjalan'] as num?)?.toInt() ?? 0,
+      saldo: (ringkasan['saldo'] as num?)?.toInt() ?? 0,
+      bisaDicabut: ringkasan['bisa_dicabut'] != false,
+      permintaanKembali: json['permintaan_kembali'] is Map
+          ? PermintaanKembaliAdmin.fromJson(Map<String, dynamic>.from(json['permintaan_kembali']))
+          : null,
+    );
+  }
+}
+
+// Permintaan penyelenggara untuk kembali jadi mahasiswa, dilihat admin.
+class PermintaanKembaliAdmin {
+  final int id;
+  final String alasan;
+  final String tanggal;
+
+  const PermintaanKembaliAdmin({required this.id, required this.alasan, required this.tanggal});
+
+  factory PermintaanKembaliAdmin.fromJson(Map<String, dynamic> json) {
+    return PermintaanKembaliAdmin(
+      id: (json['id'] as num).toInt(),
+      alasan: '${json['alasan'] ?? ''}',
+      tanggal: _tanggalIndonesia(json['diajukan']),
     );
   }
 }
@@ -94,10 +130,14 @@ final ValueNotifier<List<Pengajuan>> daftarPengajuan = ValueNotifier<List<Pengaj
 
 final ValueNotifier<List<PenggunaAdmin>> daftarPengguna = ValueNotifier<List<PenggunaAdmin>>([]);
 
+// Membedakan "belum dimuat" dari "memang kosong".
+bool pengajuanDimuat = false;
+
 // Mengambil semua pengajuan dari backend. Melempar AuthException kalau gagal.
 Future<void> muatPengajuan() async {
   final body = await ApiClient.get('/pengajuan-penyelenggara');
   final data = (body['data'] as List? ?? []);
+  pengajuanDimuat = true;
   daftarPengajuan.value = [
     for (final e in data) Pengajuan.fromJson(Map<String, dynamic>.from(e as Map)),
   ];
@@ -116,6 +156,17 @@ Future<void> tolakPengajuan(String id, String alasan) async {
 // Mencabut peran penyelenggara; akun kembali menjadi mahasiswa biasa.
 Future<void> cabutPengajuan(String id, String alasan) async {
   await ApiClient.put('/pengajuan-penyelenggara/$id/cabut', body: {'alasan': alasan});
+  await muatPengajuan();
+}
+
+// Keputusan admin atas permintaan kembali jadi mahasiswa.
+Future<void> setujuiKembaliMahasiswa(int id) async {
+  await ApiClient.put('/admin/kembali-mahasiswa/$id/setujui');
+  await muatPengajuan();
+}
+
+Future<void> tolakKembaliMahasiswa(int id, String alasan) async {
+  await ApiClient.put('/admin/kembali-mahasiswa/$id/tolak', body: {'alasan': alasan});
   await muatPengajuan();
 }
 

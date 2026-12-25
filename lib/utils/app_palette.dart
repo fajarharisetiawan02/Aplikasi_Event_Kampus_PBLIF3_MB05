@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-// Palet warna yang ikut berganti saat mode terang atau gelap.
-// AppColors membaca palet yang sedang aktif (AppPalette.aktif), jadi seluruh layar ikut berganti
-// tanpa mengubah cara memakai AppColors. context.pal tetap tersedia untuk kode yang punya context.
+// Palet terang dan gelap. AppColors membaca palet yang aktif.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   final Color primaryBlue;

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../utils/admin_store.dart';
+import '../../utils/admin_alamat.dart';
 import '../../utils/app_colors.dart';
 import 'admin_widgets.dart';
 import '../../utils/app_text.dart';
@@ -38,7 +39,6 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
             'nama': u.nama,
             'email': u.email,
             'nim': u.nim.isEmpty ? '-' : u.nim,
-            // Nomor telepon admin tidak ditampilkan: tidak dipakai untuk dihubungi.
             'hp': (u.peran == 'Admin' || u.noHp.isEmpty) ? '-' : u.noHp,
             'role': u.peran,
             'aktif': u.aktif,
@@ -49,8 +49,11 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
   @override
   void initState() {
     super.initState();
-    _memuat = daftarPengguna.value.isEmpty; // kalau sudah ada data dari Beranda, langsung tampil
+    _memuat = daftarPengguna.value.isEmpty;
     daftarPengguna.addListener(_dataBerubah);
+    final t = AdminAlamat.tabDari(JalurAdmin.pengguna, _namaTab, kunci: 'peran');
+    if (t > 0) _selectedRole = _daftarRole[t];
+    AdminAlamat.sekarang.addListener(_alamatBerubah);
     _muat();
     _segarOtomatis = Timer.periodic(const Duration(seconds: 20), (_) => _muat(diam: true));
   }
@@ -68,7 +71,7 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
         _memuat = false;
       });
     } catch (e) {
-      if (diam || !mounted) return; // saat menyegarkan diam-diam, data lama dibiarkan
+      if (diam || !mounted) return;
       setState(() {
         _galat = '$e';
         _memuat = false;
@@ -85,18 +88,14 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
     if (aktifSekarang) {
       final yakin = await tampilDialogAdmin<bool>(
         context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => AdminDialog(
+          ikon: Icons.person_off_outlined,
+          warna: AppColors.danger,
           title: const Text('Nonaktifkan akun?'),
-          content: SizedBox(
-            width: 420,
-            child: Text('$nama langsung keluar dari semua perangkat dan tidak bisa masuk sampai akunnya diaktifkan lagi.'),
-          ),
+          content: Text('$nama langsung keluar dari semua perangkat dan tidak bisa masuk sampai akunnya diaktifkan lagi.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('Nonaktifkan', style: TextStyle(color: AppColors.dangerDark)),
-            ),
+            adminTombolBatal(() => Navigator.pop(ctx, false)),
+            adminTombolUtama(() => Navigator.pop(ctx, true), 'Nonaktifkan', warna: AppColors.danger),
           ],
         ),
       );
@@ -106,7 +105,7 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
     setState(() => _sedangDiubah.add(id));
     try {
       await ubahAktifPengguna(id, !aktifSekarang);
-      if (mounted) adminPesan(context, aktifSekarang ? 'Akun $nama dinonaktifkan' : 'Akun $nama diaktifkan');
+      if (mounted) adminPesan(context, aktifSekarang ? 'Akun $nama dinonaktifkan' : 'Akun $nama diaktifkan', peringatan: aktifSekarang);
     } catch (e) {
       if (mounted) adminPesan(context, '$e', galat: true);
     } finally {
@@ -114,8 +113,20 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
     }
   }
 
+  // Alamat berubah dari browser (back, forward, tautan): tab mengikuti ?peran=...
+  void _alamatBerubah() {
+    final t = AdminAlamat.tabDari(JalurAdmin.pengguna, _namaTab, kunci: 'peran');
+    if (t >= 0 && t != _daftarRole.indexOf(_selectedRole) && mounted) {
+      setState(() {
+        _selectedRole = _daftarRole[t];
+        _hal = 0;
+      });
+    }
+  }
+
   @override
   void dispose() {
+    AdminAlamat.sekarang.removeListener(_alamatBerubah);
     daftarPengguna.removeListener(_dataBerubah);
     _segarOtomatis?.cancel();
     _searchController.dispose();
@@ -132,7 +143,6 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
       final cocokCari =
           user['nama'].toString().toLowerCase().contains(keyword) ||
           user['email'].toString().toLowerCase().contains(keyword) ||
-          user['nim'].toString().toLowerCase().contains(keyword) ||
           user['hp'].toString().contains(keyword);
 
       return cocokRole && cocokCari;
@@ -142,7 +152,6 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
   void _klikUrut(int i) {
     setState(() {
       if (_urut == i) {
-        // naik -> turun -> kembali ke urutan awal
         if (_naik) {
           _naik = false;
         } else {
@@ -178,8 +187,9 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
     return _naik ? hasil : hasil.reversed.toList();
   }
 
-
   static const _daftarRole = ['Semua', 'Mahasiswa', 'Penyelenggara', 'Panitia', 'Admin'];
+  // Nama tab di alamat (urutan sama dengan _daftarRole): /pengguna/daftar-pengguna?peran=panitia
+  static const _namaTab = ['semua', 'mahasiswa', 'penyelenggara', 'panitia', 'admin'];
 
   int _hitungRole(String role) =>
       role == 'Semua' ? _users.length : _users.where((u) => u['role'] == role).length;
@@ -225,7 +235,7 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
                     style: AppText.itemTitle,
                   ),
                   Text(
-                    user['nim'] == '-' ? user['email'] as String : '${user['email']} · NIM ${user['nim']}',
+                    user['email'] as String,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.caption,
@@ -248,7 +258,6 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
             jenis: aktif ? AdminAksi.redam : AdminAksi.setujui,
             ikon: Icons.power_settings_new_rounded,
             lebar: 116,
-            // Tombol mati selama permintaan ke server berjalan, supaya tidak terkirim dua kali.
             onTap: _sedangDiubah.contains(user['id']) ? () {} : () => _ubahAktif(user),
           ),
       ],
@@ -281,10 +290,13 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
             horizontal: horizontal,
             item: [for (final r in _daftarRole) AdminStatusItem(r, _hitungRole(r))],
             terpilih: _daftarRole.indexOf(_selectedRole),
-            onPilih: (i) => setState(() {
-              _selectedRole = _daftarRole[i];
-              _hal = 0;
-            }),
+            onPilih: (i) {
+              setState(() {
+                _selectedRole = _daftarRole[i];
+                _hal = 0;
+              });
+              AdminAlamat.setStatus(JalurAdmin.pengguna, _namaTab, i, kunci: 'peran');
+            },
           ),
           isi: AdminTabelBaru(
             atas: AdminBarisCari(
@@ -295,14 +307,17 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
                 _cariAktif = _searchController.text.trim().toLowerCase();
                 _hal = 0;
               }),
-              onReset: () => setState(() {
-                _searchController.clear();
-                _cariAktif = '';
-                _selectedRole = 'Semua';
-                _urut = null;
-                _naik = true;
-                _hal = 0;
-              }),
+              onReset: () {
+                setState(() {
+                  _searchController.clear();
+                  _cariAktif = '';
+                  _selectedRole = 'Semua';
+                  _urut = null;
+                  _naik = true;
+                  _hal = 0;
+                });
+                AdminAlamat.setStatus(JalurAdmin.pengguna, _namaTab, 0, kunci: 'peran');
+              },
               kanan: AdminPilihPerHal(
                 nilai: _perHal,
                 onUbah: (v) => setState(() {
@@ -317,8 +332,8 @@ class _AdminPenggunaScreenState extends State<AdminPenggunaScreen> {
             kolom: const [
               AdminKol('No', 1, tengah: true),
               AdminKol('Pengguna', 6, urut: true),
-              AdminKol('No. telepon', 3, urut: true),
-              AdminKol('Role', 3, tengah: true, urut: true),
+              AdminKol('No. HP', 3, urut: true),
+              AdminKol('Peran', 3, tengah: true, urut: true),
               AdminKol('Status', 3, tengah: true, urut: true),
               AdminKol('Aksi', 5, tengah: true),
             ],

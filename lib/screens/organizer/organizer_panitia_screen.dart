@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../models/panitia_model.dart';
 import '../../services/panitia_service.dart';
@@ -8,9 +10,9 @@ import '../../widgets/list_controls.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/app_input.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/app_dialog.dart';
 
-// Tab Panitia penyelenggara: tambah panitia untuk satu event. Panitia menerima email berisi password awal acak,
-// lalu hanya bisa memindai tiket event itu.
+// Panitia menerima password awal lewat email.
 class OrganizerPanitiaScreen extends StatefulWidget {
   const OrganizerPanitiaScreen({super.key});
 
@@ -40,16 +42,38 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
     return null;
   }
 
+  // Daftar panitia dimuat ulang diam-diam supaya status undangan selalu mutakhir.
+  static const _jedaSegar = Duration(seconds: 20);
+  Timer? _segarOtomatis;
+  bool _sedangSegar = false;
+
   @override
   void initState() {
     super.initState();
     _muatEvent();
+    _segarOtomatis = Timer.periodic(_jedaSegar, (_) => _segarkanDiam());
   }
 
   @override
   void dispose() {
+    _segarOtomatis?.cancel();
     _cari.dispose();
     super.dispose();
+  }
+
+  // Pembaruan di latar: tanpa indikator memuat, galat diabaikan dan data lama tetap tampil.
+  Future<void> _segarkanDiam() async {
+    final id = int.tryParse(_eventId ?? '');
+    if (id == null || _sedangSegar || _memuat || _memuatEvent || !mounted) return;
+    _sedangSegar = true;
+    try {
+      final data = await PanitiaService.daftar(id);
+      if (mounted && _eventId == '$id') setState(() => _panitia = data);
+    } catch (_) {
+      // Diabaikan, dicoba lagi nanti.
+    } finally {
+      _sedangSegar = false;
+    }
   }
 
   Future<void> _muatEvent() async {
@@ -85,15 +109,10 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
     }
   }
 
-  void _pesan(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
-    );
+  void _pesan(String text, {bool galat = false, bool peringatan = false}) {
+    if (!mounted) return;
+    tampilPesan(context, text, galat: galat, peringatan: peringatan);
   }
-
-  // =========================
-  // AKSI
-  // =========================
 
   Future<void> _tambah() async {
     final id = int.tryParse(_eventId ?? '');
@@ -120,7 +139,7 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
       _pesan(await PanitiaService.kirimUlang(id, p.id));
       _muatPanitia();
     } catch (e) {
-      _pesan('$e');
+      _pesan('$e', galat: true);
     }
   }
 
@@ -128,36 +147,24 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
     final id = int.tryParse(_eventId ?? '');
     if (id == null) return;
 
-    final ya = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        title: const Text('Hapus panitia'),
-        content: Text('Akun panitia ${p.nama} akan dihapus dan tidak bisa lagi memindai tiket. Lanjutkan?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Hapus', style: TextStyle(color: AppColors.danger)),
-          ),
-        ],
-      ),
+    final ya = await tampilKonfirmasi(
+      context,
+      judul: 'Hapus panitia?',
+      isi: 'Akun panitia ${p.nama} akan dihapus dan tidak bisa lagi memindai tiket. Lanjutkan?',
+      ikon: Icons.person_remove_outlined,
+      warna: AppColors.danger,
+      labelYa: 'Hapus',
     );
     if (ya != true) return;
 
     try {
       await PanitiaService.hapus(id, p.id);
-      _pesan('Panitia dihapus');
+      _pesan('Panitia dihapus', peringatan: true);
       _muatPanitia();
     } catch (e) {
-      _pesan('$e');
+      _pesan('$e', galat: true);
     }
   }
-
-  // =========================
-  // TAMPILAN
-  // =========================
 
   @override
   Widget build(BuildContext context) {
@@ -398,17 +405,13 @@ class _OrganizerPanitiaScreenState extends State<OrganizerPanitiaScreen> {
     );
   }
 
-  // =========================
-  // DETAIL + AKSI
-  // =========================
-
   void _detail(PanitiaModel p) {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,

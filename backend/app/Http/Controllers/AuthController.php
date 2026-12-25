@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\OtpResetSandi;
 use App\Mail\OtpVerifikasi;
 use App\Models\Panitia;
 use App\Models\User;
+use App\Services\CekHapusAkun;
+use App\Services\PanitiaKadaluarsa;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
@@ -17,6 +21,11 @@ class AuthController extends Controller
     private const OTP_MENIT = 10;       // masa berlaku kode
     private const OTP_JEDA_DETIK = 60;  // jarak minimal antar permintaan kode baru
     private const OTP_MAKS_SALAH = 5;   // batas salah memasukkan kode sebelum harus minta kode baru
+
+    // Kode atur ulang kata sandi (disimpan di cache, tanpa kolom baru di tabel users)
+    private const RESET_MENIT = 15;
+    private const RESET_JEDA_DETIK = 60;
+    private const RESET_MAKS_SALAH = 5;
 
     // CREATE: register
     public function register(Request $request): JsonResponse
@@ -76,6 +85,8 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        PanitiaKadaluarsa::hapus();
+
         $user = User::where('email', strtolower($request->email))->first();
 
         if (! $user || ! Hash::check($request->password, $user->password)) {
@@ -84,7 +95,7 @@ class AuthController extends Controller
 
         if ($user->menungguVerifikasi()) {
             return response()->json([
-                'message' => 'Email belum diverifikasi. Masukkan kode yang dikirim ke emailmu.',
+                'message' => 'Email belum diverifikasi. Masukkan kode yang dikirim ke email Anda.',
                 'perlu_verifikasi' => true,
             ], 403);
         }
@@ -102,7 +113,9 @@ class AuthController extends Controller
             Panitia::where('user_id', $user->id)->whereNull('aktif_at')->update(['aktif_at' => now()]);
         }
 
-        $token = $user->createToken('mobile')->plainTextToken;
+        // Masa berlaku token: admin (web) 4 jam, pengguna aplikasi 30 hari.
+        $berlakuSampai = $user->is_admin ? now()->addHours(4) : now()->addDays(30);
+        $token = $user->createToken('mobile', ['*'], $berlakuSampai)->plainTextToken;
 
         return response()->json([
             'message' => 'Login berhasil.',
@@ -213,6 +226,96 @@ class AuthController extends Controller
         }
     }
 
+    private function kunciReset(string $email): string
+    {
+        return 'reset_sandi:' . sha1(strtolower($email));
+    }
+
+    // CREATE: minta kode atur ulang kata sandi (lupa kata sandi)
+    public function lupaSandi(Request $request): JsonResponse
+    {
+        $data = $request->validate(['email' => ['required', 'email']]);
+        $email = strtolower($data['email']);
+
+        $kunciJeda = 'reset_jeda:' . sha1($email);
+
+        // Jeda berlaku untuk semua email, terdaftar atau tidak, supaya daftar email tidak bisa ditebak.
+        $bolehLagi = Cache::get($kunciJeda);
+        if ($bolehLagi !== null && $bolehLagi > now()->timestamp) {
+            $sisa = $bolehLagi - now()->timestamp;
+
+            return response()->json([
+                'message' => "Tunggu {$sisa} detik sebelum meminta kode baru.",
+                'tunggu_detik' => $sisa,
+            ], 429);
+        }
+        Cache::put($kunciJeda, now()->addSeconds(self::RESET_JEDA_DETIK)->timestamp, now()->addSeconds(self::RESET_JEDA_DETIK));
+
+        $umum = response()->json(['message' => 'Jika email terdaftar, kode atur ulang dikirim ke email itu.']);
+
+        $user = User::where('email', $email)->first();
+
+        // Admin diatur lewat server, dan akun yang emailnya belum diverifikasi harus verifikasi dulu.
+        if (! $user || $user->is_admin || $user->isNonaktif() || $user->menungguVerifikasi()) {
+            return $umum;
+        }
+
+        $kode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+        Cache::put($this->kunciReset($email), [
+            'hash' => Hash::make($kode),
+            'salah' => 0,
+            'berakhir' => now()->addMinutes(self::RESET_MENIT)->timestamp,
+        ], now()->addMinutes(self::RESET_MENIT));
+
+        try {
+            Mail::to($user->email)->send(new OtpResetSandi($user->nama, $kode, self::RESET_MENIT));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return $umum;
+    }
+
+    // UPDATE: atur ulang kata sandi dengan kode dari email
+    public function aturUlangSandi(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'kode' => ['required', 'digits:6'],
+            'password' => ['required', 'string', 'min:6'],
+        ]);
+        $email = strtolower($data['email']);
+        $kunci = $this->kunciReset($email);
+
+        $entri = Cache::get($kunci);
+        $user = User::where('email', $email)->first();
+
+        if (! $entri || ! $user || $user->is_admin) {
+            return response()->json(['message' => 'Kode salah atau sudah kedaluwarsa.'], 422);
+        }
+
+        if ($entri['salah'] >= self::RESET_MAKS_SALAH) {
+            return response()->json(['message' => 'Terlalu banyak kode yang salah. Minta kode baru.'], 429);
+        }
+
+        if (! Hash::check($data['kode'], $entri['hash'])) {
+            $entri['salah']++;
+            $sisa = max(1, $entri['berakhir'] - now()->timestamp);
+            Cache::put($kunci, $entri, now()->addSeconds($sisa));
+
+            return response()->json(['message' => 'Kode salah.'], 422);
+        }
+
+        $user->update(['password' => $data['password']]);
+
+        // semua sesi lama dicabut, jadi harus masuk lagi dengan kata sandi baru
+        $user->tokens()->delete();
+        Cache::forget($kunci);
+
+        return response()->json(['message' => 'Password berhasil diganti. Silakan masuk.']);
+    }
+
     // READ: lihat profil
     public function profile(Request $request): JsonResponse
     {
@@ -278,6 +381,10 @@ class AuthController extends Controller
                 'message' => 'Password salah.',
                 'errors' => ['password' => ['Password salah.']],
             ], 422);
+        }
+
+        if ($alasan = CekHapusAkun::alasan($user)) {
+            return response()->json(['message' => $alasan], 422);
         }
 
         $user->tokens()->delete();

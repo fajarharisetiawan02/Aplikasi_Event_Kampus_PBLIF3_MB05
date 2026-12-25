@@ -30,7 +30,7 @@ InputDecorationTheme appInputTheme([AppPalette p = AppPalette.terang]) {
   );
 }
 
-// Dekorasi kolom isian. Semua form memakai fungsi ini, jangan membuat InputDecoration sendiri.
+// Dekorasi isian untuk semua form.
 InputDecoration appInput({
   String? label,
   String? hint,

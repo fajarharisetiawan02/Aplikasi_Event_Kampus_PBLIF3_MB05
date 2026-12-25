@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-// Perpindahan halaman berupa fade pendek. Dipakai untuk momen "masuk ke alur login"
-// (onboarding ke login, daftar berhasil ke login). Isi halaman sudah punya animasi
-// masuk sendiri, jadi halamannya cukup memudar tanpa ikut bergeser.
+// Transisi fade ke alur login.
 Route<T> rutePudar<T>(Widget halaman) {
   return PageRouteBuilder<T>(
     transitionDuration: const Duration(milliseconds: 400),

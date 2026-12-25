@@ -13,7 +13,7 @@ import '../../utils/app_text.dart';
 import '../../widgets/event_image.dart';
 import 'admin_widgets.dart';
 
-// Beranda admin: ringkasan platform dari backend, hal yang perlu diputuskan, dan event terbaru.
+// Beranda admin.
 class AdminBerandaScreen extends StatefulWidget {
   final VoidCallback onBukaPengajuan;
   final VoidCallback onBukaEvent;
@@ -59,7 +59,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     super.dispose();
   }
 
-  // diam = penyegaran otomatis: tidak menampilkan pemuatan, dan kalau gagal data lama tetap tampil.
+  // diam: refresh otomatis tanpa loading, data lama tetap tampil kalau gagal.
   Future<void> _muat({bool diam = false}) async {
     if (_sedangMuat) return;
     _sedangMuat = true;
@@ -71,8 +71,19 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
       });
     }
 
-    // Daftar event dan ringkasan penjualan dimuat terpisah: salah satu gagal, yang lain tetap tampil.
-    final muatRingkasan = DashboardService.admin().then<DashboardAdmin?>((r) => r).catchError((Object _) => null);
+    // Dimuat terpisah supaya satu gagal tidak mengosongkan yang lain.
+    // Grafik langsung tampil begitu datanya sampai, tidak menunggu daftar event.
+    final muatRingkasan = DashboardService.admin()
+        .then<DashboardAdmin?>((r) {
+          if (mounted) {
+            setState(() {
+              _ringkasan = r;
+              _ringkasanGagal = false;
+            });
+          }
+          return r;
+        })
+        .catchError((Object _) => null);
     try {
       final hasil = await EventService.getMine();
       if (!mounted) return;
@@ -97,7 +108,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     if (mounted) setState(() => _memuat = false);
   }
 
-  // ===== Data turunan =====
+  // Data event belum datang: jangan tampilkan angka nol atau "sudah ditinjau" dulu.
+  bool get _menunggu => !_sudahMuat && _galat == null;
+  bool get _menungguTinjau => _menunggu || (!pengajuanDimuat && _galat == null);
 
   // Draft penyelenggara belum perlu dilihat admin.
   List<Map<String, dynamic>> get _eventTampil => _event.where((e) => e['status'] != 'draft').toList();
@@ -117,8 +130,6 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     final n = DateTime.now();
     return '${_hari[n.weekday - 1]}, ${n.day} ${_bulan[n.month - 1]} ${n.year}';
   }
-
-  // ===== Tampilan =====
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +182,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                         _komposisiPengguna(pengguna, samping: lebarKiri - 44 >= 360),
                       ],
                     );
-                    final kanan = _eventTerbaru(isi: lebar);
+                    final kanan = _eventTerbaru(isi: lebar, lebarPanel: lebar ? (c.maxWidth - 16) * 6 / 11 : c.maxWidth);
 
                     if (lebar) {
                       // Tinggi dua kolom disamakan: panel event terbaru mengikuti kolom kiri.
@@ -231,7 +242,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
       decoration: BoxDecoration(
-        // Satu warna biru (tanpa gradasi); sedikit lebih gelap di mode gelap agar tidak menyilaukan.
+        // Di mode gelap sedikit lebih gelap.
         color: AppPalette.aktif == AppPalette.gelap ? const Color(0xFF1E3A6E) : const Color(0xFF134B94),
         borderRadius: BorderRadius.circular(16),
       ),
@@ -246,20 +257,22 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_tanggalHariIni(), style: const TextStyle(fontSize: 12.5, color: Color(0xFFBFD7F5))),
+                Text(_tanggalHariIni(), style: TextStyle(fontSize: 13, color: AppColors.biruPucat)),
                 const SizedBox(height: 6),
                 Text(
                   'Selamat datang, $nama',
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  kalimat.isEmpty
-                      ? 'Tidak ada yang menunggu keputusanmu saat ini.'
-                      : '${kalimat.join(' dan ')} menunggu keputusanmu.',
-                  style: const TextStyle(fontSize: 14, color: Color(0xFFDBEAFE)),
+                  kalimat.isEmpty && _menungguTinjau
+                      ? 'Memuat...'
+                      : kalimat.isEmpty
+                      ? 'Tidak ada yang menunggu keputusan Anda saat ini.'
+                      : '${kalimat.join(' dan ')} menunggu keputusan Anda.',
+                  style: TextStyle(fontSize: 14, color: AppColors.biruPucat),
                 ),
               ],
             ),
@@ -297,44 +310,74 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     final penyelenggara = pengguna.where((u) => u.peran == 'Penyelenggara').length;
     final tayang = tampil.where((e) => !_sudahLewat(e)).length;
 
-    final kartu = <Widget>[
+    // Di HP keterangan dipersingkat supaya satu baris dan kartu sebaris sama tinggi.
+    List<Widget> buatKartu(bool hp) => <Widget>[
       _KartuStat(
+        ringkas: hp,
         ikon: Icons.people_outline_rounded,
         warna: AppColors.primaryBlue,
-        label: 'Total pengguna',
+        label: hp ? 'Pengguna' : 'Total pengguna',
         nilai: pengguna.isEmpty && !_sudahMuat ? '-' : '${pengguna.length}',
         ket: pengguna.isEmpty && !_sudahMuat ? null : '$penyelenggara penyelenggara',
       ),
       _KartuStat(
+        ringkas: hp,
         ikon: Icons.event_note_outlined,
-        warna: const Color(0xFF7C3AED),
-        label: 'Total event',
+        warna: AppColors.ungu,
+        label: hp ? 'Event' : 'Total event',
         nilai: _sudahMuat ? '${tampil.length}' : '-',
-        ket: _sudahMuat ? '$tayang sedang tayang' : null,
+        ket: _sudahMuat ? '$tayang sedang terbit' : null,
       ),
       _KartuStat(
+        ringkas: hp,
         ikon: Icons.confirmation_number_outlined,
-        warna: const Color(0xFF16A34A),
+        warna: AppColors.success,
         label: 'Tiket terjual',
         nilai: r == null ? '-' : '${r.tiketTerjual}',
         ket: r == null ? null : '${r.pesertaHadir} sudah hadir',
       ),
       _KartuStat(
+        ringkas: hp,
         ikon: Icons.payments_outlined,
         warna: AppColors.accentOrange,
-        label: 'Total pendapatan',
+        label: hp ? 'Pendapatan' : 'Total pendapatan',
         nilai: r == null ? '-' : _rupiah(r.pendapatan),
         ket: r == null
             ? null
-            : (r.menungguPembayaran > 0 ? '${r.menungguPembayaran} menunggu pembayaran' : 'dari tiket yang sudah dibayar'),
+            : (r.menungguPembayaran > 0
+                ? (hp ? '${r.menungguPembayaran} belum dibayar' : '${r.menungguPembayaran} menunggu pembayaran')
+                : (hp ? 'dari tiket lunas' : 'dari tiket yang sudah dibayar')),
       ),
     ];
 
     return LayoutBuilder(
       builder: (context, c) {
         final kolom = c.maxWidth >= 1000 ? 4 : 2;
-        const jarak = 16.0;
+        final jarak = c.maxWidth < 480 ? 12.0 : 16.0;
         final lebar = (c.maxWidth - jarak * (kolom - 1)) / kolom;
+        final hp = c.maxWidth < 480;
+        final kartu = buatKartu(hp);
+
+        // Dua kolom di layar kecil: tiap baris disamakan tingginya.
+        if (hp) {
+          return Column(
+            children: [
+              for (var i = 0; i < kartu.length; i += 2) ...[
+                if (i > 0) SizedBox(height: jarak),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: kartu[i]),
+                      SizedBox(width: jarak),
+                      Expanded(child: i + 1 < kartu.length ? kartu[i + 1] : const SizedBox()),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          );
+        }
 
         return Wrap(
           spacing: jarak,
@@ -354,13 +397,12 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           Expanded(
             child: Text(judul, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textDark)),
           ),
-          Text(sub, style: TextStyle(fontSize: 12.5, color: adminAbu)),
+          Text(sub, style: TextStyle(fontSize: 13, color: adminAbu)),
         ],
       ),
     );
   }
 
-  // Satu baris di daftar "Perlu ditinjau" dengan garis oranye di kiri.
   Widget _barisTinjau({required Widget depan, required String judul, required String ket, required VoidCallback onTap}) {
     return InkWell(
       onTap: onTap,
@@ -385,7 +427,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                     judul,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
                   ),
                   Text(ket, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: adminAbu)),
                 ],
@@ -408,7 +450,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           children: [
             Text(
               'Dan $teks',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.primaryBlue),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.primaryBlue),
             ),
             const SizedBox(width: 4),
             Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.primaryBlue),
@@ -428,15 +470,25 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _kepala('Perlu ditinjau', total > 0 ? '$total menunggu keputusan' : 'Semua sudah ditinjau'),
+            _kepala('Perlu ditinjau', total > 0 ? '$total menunggu keputusan' : (_menungguTinjau ? 'Memuat...' : 'Semua sudah ditinjau')),
             if (total == 0)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 36),
                 child: Column(
                   children: [
-                    Icon(Icons.check_circle_outline_rounded, size: 40, color: AppColors.success),
+                    if (_menungguTinjau)
+                      const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5))),
+                      )
+                    else
+                      Icon(Icons.check_circle_outline_rounded, size: 40, color: AppColors.success),
                     const SizedBox(height: 8),
-                    Text('Tidak ada yang perlu ditindaklanjuti', style: TextStyle(fontSize: 13, color: adminAbu)),
+                    Text(
+                      _menungguTinjau ? 'Memuat...' : 'Tidak ada yang perlu ditindaklanjuti',
+                      style: TextStyle(fontSize: 13, color: adminAbu),
+                    ),
                   ],
                 ),
               )
@@ -452,7 +504,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                 _barisTinjau(
                   // Sama seperti daftar event lain: banner event, atau ikon kategorinya bila belum ada banner.
                   depan: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                     child: EventImage(
                       url: e['banner'] as String?,
                       kategori: e['kategori'] as String?,
@@ -477,11 +529,11 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
 
   // Komposisi akun per peran: donat di kiri, legenda beserta ikon peran di kanan.
   Widget _komposisiPengguna(List<PenggunaAdmin> pengguna, {required bool samping}) {
-    const peran = <(String, Color, IconData)>[
-      ('Mahasiswa', Color(0xFF2563EB), Icons.school_outlined),
-      ('Penyelenggara', Color(0xFF7C3AED), Icons.campaign_outlined),
-      ('Panitia', Color(0xFF0891B2), Icons.qr_code_scanner_rounded),
-      ('Admin', Color(0xFF64748B), Icons.admin_panel_settings_outlined),
+    final peran = <(String, Color, IconData)>[
+      ('Mahasiswa', AppColors.primaryBlue, Icons.school_outlined),
+      ('Penyelenggara', AppColors.ungu, Icons.campaign_outlined),
+      ('Panitia', AppColors.tosca, Icons.qr_code_scanner_rounded),
+      ('Admin', AppColors.textMuted, Icons.admin_panel_settings_outlined),
     ];
     final total = pengguna.length;
     final jumlah = [for (final p in peran) pengguna.where((u) => u.peran == p.$1).length];
@@ -490,7 +542,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _kepalaGrafik(Icons.groups_outlined, AppColors.primaryBlue, 'Pengguna per Peran', '$total akun terdaftar'),
+          _kepalaGrafik(Icons.groups_outlined, AppColors.primaryBlue, 'Pengguna per Peran', total == 0 && _menunggu ? 'Memuat...' : '$total akun terdaftar'),
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
             child: _DonatPanel(
@@ -523,7 +575,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                           const SizedBox(width: 8),
                           Text(
                             '${jumlah[i]} (${(total == 0 ? 0 : jumlah[i] * 100 / total).toStringAsFixed(1)}%)',
-                            style: TextStyle(fontSize: 12.5, color: adminAbu),
+                            style: TextStyle(fontSize: 13, color: adminAbu),
                           ),
                         ],
                       ),
@@ -545,8 +597,8 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           Container(
             width: 36,
             height: 36,
-            decoration: BoxDecoration(color: warna.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-            child: Icon(ikon, size: 19, color: warna),
+            decoration: BoxDecoration(color: warna.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+            child: Icon(ikon, size: 20, color: warna),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -554,7 +606,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(judul, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textDark)),
-                Text(sub, style: TextStyle(fontSize: 12.5, color: adminAbu)),
+                Text(sub, style: TextStyle(fontSize: 13, color: adminAbu)),
               ],
             ),
           ),
@@ -563,9 +615,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  // Grafik garis: jumlah event dan tiket terjual per bulan pelaksanaan (6 bulan lalu sampai 5 bulan ke depan).
-  // isi = true: grafik mengisi tinggi panel yang sudah ditentukan; kalau false, tingginya tetap.
-  // Data dari backend: tiket yang sudah dibayar per bulan pembelian, 12 bulan terakhir.
+  // Grafik tiket terbayar per bulan, 12 bulan terakhir. isi: tinggi mengikuti panel.
   Widget _grafikGaris({bool isi = false}) {
     final r = _ringkasan;
     final tren = r?.tren ?? const <TrenBulan>[];
@@ -576,7 +626,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     Widget chip(String teks, Color warna) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(color: warna.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(99)),
-          child: Text(teks, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: warna)),
+          child: Text(teks, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: warna)),
         );
 
     final Widget area;
@@ -628,15 +678,6 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  static const _warnaKategori = <String, Color>{
-    'Musik': Color(0xFF7C3AED),
-    'Olahraga': Color(0xFFEA580C),
-    'Seminar': Color(0xFF2563EB),
-    'Seni': Color(0xFFDB2777),
-    'Teknologi': Color(0xFF0891B2),
-  };
-
-  // Grafik donat: pembagian event terbit menurut kategori.
   Widget _grafikDonat() {
     final jumlah = <String, int>{};
     for (final e in _eventTampil.where((e) => e['status'] == 'published')) {
@@ -659,13 +700,13 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
       kunci.add('Lainnya');
     }
 
-    Color warna(String k) => _warnaKategori[k] ?? const Color(0xFF64748B);
+    Color warna(String k) => k == 'Lainnya' ? AppColors.textMuted : AppColors.warnaKategori(k);
 
     return AdminPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _kepalaGrafik(Icons.donut_large_rounded, const Color(0xFF7C3AED), 'Event per Kategori',
+          _kepalaGrafik(Icons.donut_large_rounded, AppColors.ungu, 'Event per Kategori',
               'Persentase event yang sedang terbit'),
           if (!_sudahMuat && _galat == null)
             const Padding(
@@ -705,7 +746,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                             const SizedBox(width: 8),
                             Text(
                               '${jumlah[kunci[i]]} (${(jumlah[kunci[i]]! * 100 / total).toStringAsFixed(1)}%)',
-                              style: TextStyle(fontSize: 12.5, color: adminAbu),
+                              style: TextStyle(fontSize: 13, color: adminAbu),
                             ),
                           ],
                         ),
@@ -728,12 +769,12 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
       case 'cancelled':
         return AdminBadge.abu('Dibatalkan');
       default:
-        return _sudahLewat(e) ? AdminBadge.abu('Selesai') : AdminBadge.hijau('Tayang');
+        return _sudahLewat(e) ? AdminBadge.abu('Selesai') : AdminBadge.hijau('Terbit');
     }
   }
 
   // isi = true: panel mengikuti tinggi kolom di sebelahnya, tautan di bawah tetap di dasar panel.
-  Widget _eventTerbaru({bool isi = false}) {
+  Widget _eventTerbaru({bool isi = false, required double lebarPanel}) {
     final daftar = _eventTampil.take(5).toList();
 
     return AdminPanel(
@@ -744,7 +785,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           children: [
             _kepala(
               'Event terbaru',
-              _eventTampil.length > daftar.length
+              _menunggu
+                  ? 'Memuat...'
+                  : _eventTampil.length > daftar.length
                   ? '${daftar.length} dari ${_eventTampil.length} event'
                   : '${_eventTampil.length} event',
             ),
@@ -759,7 +802,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                 child: Center(child: Text('Belum ada event', style: TextStyle(fontSize: 13, color: adminAbu))),
               )
             else
-              for (var i = 0; i < daftar.length; i++) _barisEvent(daftar[i], akhir: i == daftar.length - 1),
+              for (var i = 0; i < daftar.length; i++) _barisEvent(daftar[i], akhir: i == daftar.length - 1, sempit: lebarPanel - 40 < 440),
             if (isi) const Spacer(),
             Container(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -783,7 +826,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  Widget _barisEvent(Map<String, dynamic> e, {required bool akhir}) {
+  Widget _barisEvent(Map<String, dynamic> e, {required bool akhir, required bool sempit}) {
     final kuota = (e['kuota'] as num?)?.toInt() ?? 0;
     final terjual = (e['kuota_terjual'] as num?)?.toInt() ?? 0;
     final tgl = DateTime.tryParse('${e['tanggal']}');
@@ -794,9 +837,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(border: akhir ? null : Border(bottom: BorderSide(color: adminGaris))),
-        child: Row(
-          children: [
-            ClipRRect(
+        child: Builder(
+          builder: (context) {
+            final gambar = ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: EventImage(
                 url: e['banner_url'] as String?,
@@ -804,69 +847,103 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                 width: 46,
                 height: 46,
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
+            );
+            final judul = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${e['judul']}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$penyelenggara, ${tgl == null ? '-' : adminTanggalPendek(tgl)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: adminAbu),
+                ),
+              ],
+            );
+            final teksKuota = Text(
+              '$terjual / $kuota',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
+            );
+            final garisKuota = ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: kuota == 0 ? 0 : (terjual / kuota).clamp(0.0, 1.0),
+                minHeight: 5,
+                color: AppColors.primaryBlue,
+                backgroundColor: AppColors.surfaceMuted,
+              ),
+            );
+
+            // Layar sempit: nama event di atas, kuota dan status di bawahnya, supaya nama tidak terpotong pendek.
+            if (sempit) {
+              return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '${e['judul']}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$penyelenggara, ${tgl == null ? '-' : adminTanggalPendek(tgl)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: adminAbu),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 84,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('$terjual / $kuota', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
-                  const SizedBox(height: 5),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(
-                      value: kuota == 0 ? 0 : (terjual / kuota).clamp(0.0, 1.0),
-                      minHeight: 5,
-                      color: AppColors.primaryBlue,
-                      backgroundColor: AppColors.surfaceMuted,
+                  gambar,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        judul,
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            teksKuota,
+                            const SizedBox(width: 10),
+                            Expanded(child: garisKuota),
+                            const SizedBox(width: 10),
+                            _badgeEvent(e),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(width: 14),
-            _badgeEvent(e),
-          ],
+              );
+            }
+
+            return Row(
+              children: [
+                gambar,
+                const SizedBox(width: 12),
+                Expanded(child: judul),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 84,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [teksKuota, const SizedBox(height: 5), garisKuota],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                _badgeEvent(e),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-// Menggambar garis dengan area berwarna di bawahnya; tiap seri diskalakan sendiri supaya
-// event (puluhan) dan tiket (ratusan) sama-sama terlihat bentuknya.
+// Tiap seri diskalakan sendiri supaya bentuknya tetap terlihat.
 class _GrafikGaris extends CustomPainter {
   final List<String> label;
-  final List<int> tahun; // sejajar dengan label
+  final List<int> tahun;
   final List<List<double>> seri;
   final List<Color> warna;
   final Color garis;
   final Color teks;
   final Color isiTitik;
   final double progres; // 0..1: seberapa jauh garis sudah tergambar (animasi saat dibuka)
-  final int? sorot; // titik yang sedang disorot kursor
+  final int? sorot;
 
   _GrafikGaris({
     required this.label,
@@ -905,21 +982,29 @@ class _GrafikGaris extends CustomPainter {
       tp.paint(canvas, Offset(pusat.dx - tp.width / 2, pusat.dy - tp.height / 2));
     }
 
-    // Lebar cukup: tahun ditulis di setiap bulan ("Des 2026"). Sempit: tahun hanya di bulan pertama dan setiap Januari.
+    // Kalau sempit, tahun hanya di awal dan tiap Januari.
     final penuh = jarak >= 62;
     for (var i = 0; i < n; i++) {
-      final String teksLabel;
+      final pusat = Offset(kiri + jarak * i, size.height - bawah / 2 + 4);
       if (penuh) {
-        teksLabel = '${label[i]} ${tahun[i]}';
-      } else if (i == 0 || label[i] == 'Jan') {
-        teksLabel = '${label[i]}\n${tahun[i]}';
+        tulis('${label[i]} ${tahun[i]}', pusat);
       } else {
-        teksLabel = label[i];
+        // Sempit: bulan di atas, tahun kecil di bawahnya, pada setiap bulan.
+        final tp = TextPainter(
+          text: TextSpan(
+            style: TextStyle(fontSize: 11, color: teks),
+            children: [
+              TextSpan(text: label[i]),
+              TextSpan(text: '\n${tahun[i]}', style: const TextStyle(fontSize: 9)),
+            ],
+          ),
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(pusat.dx - tp.width / 2, pusat.dy - tp.height / 2));
       }
-      tulis(teksLabel, Offset(kiri + jarak * i, size.height - bawah / 2 + 4));
     }
 
-    // Garis tegak tipis di titik yang disorot kursor.
     if (sorot != null && sorot! < n && seri.isNotEmpty) {
       final x = kiri + jarak * sorot!;
       canvas.drawLine(
@@ -942,7 +1027,6 @@ class _GrafikGaris extends CustomPainter {
         for (var i = 0; i < n; i++) Offset(kiri + jarak * i, atas + h - (data[i] / skala) * h * 0.9),
       ];
 
-      // garis dilengkungkan lewat titik tengah antar titik
       final jalur = Path()..moveTo(titik.first.dx, titik.first.dy);
       for (var i = 1; i < titik.length; i++) {
         final a = titik[i - 1], b = titik[i];
@@ -977,7 +1061,7 @@ class _GrafikGaris extends CustomPainter {
       canvas.restore();
 
       for (var i = 0; i < n; i++) {
-        if (titik[i].dx > batasX + 0.5) continue; // titik muncul setelah garisnya sampai
+        if (titik[i].dx > batasX + 0.5) continue;
         final jari = sorot == i ? 7.0 : 5.0;
         canvas.drawCircle(titik[i], jari, Paint()..color = isiTitik);
         canvas.drawCircle(
@@ -1018,6 +1102,7 @@ class _KartuStat extends StatelessWidget {
   final String label;
   final String nilai;
   final String? ket;
+  final bool ringkas; // layar HP: jarak dan ikon lebih kecil, keterangan satu baris
 
   const _KartuStat({
     required this.ikon,
@@ -1025,6 +1110,7 @@ class _KartuStat extends StatelessWidget {
     required this.label,
     required this.nilai,
     this.ket,
+    this.ringkas = false,
   });
 
   @override
@@ -1037,23 +1123,34 @@ class _KartuStat extends StatelessWidget {
         children: [
           Container(height: 3, color: warna),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 18, 18),
+            padding: ringkas ? const EdgeInsets.fromLTRB(14, 12, 12, 14) : const EdgeInsets.fromLTRB(20, 16, 18, 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: Text(label, style: TextStyle(fontSize: 13, color: adminAbu))),
+                    Expanded(
+                      // Satu baris; di kartu yang sempit teks mengecil, tidak pecah di tengah kata.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(label, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 13, color: adminAbu)),
+                      ),
+                    ),
                     Container(
-                      width: 42,
-                      height: 42,
+                      width: ringkas ? 36 : 42,
+                      height: ringkas ? 36 : 42,
                       decoration: BoxDecoration(color: warna.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-                      child: Icon(ikon, size: 22, color: warna),
+                      child: Icon(ikon, size: ringkas ? 20 : 22, color: warna),
                     ),
                   ],
                 ),
-                Text(nilai, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: warna)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(nilai, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: warna)),
+                ),
                 const SizedBox(height: 10),
                 // Tanpa keterangan (saat memuat) ruangnya tetap disisakan supaya tinggi semua kartu sama.
                 if (ket == null)
@@ -1062,7 +1159,10 @@ class _KartuStat extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(color: warna.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(99)),
-                    child: Text(ket!, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: warna)),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(ket!, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: warna)),
+                    ),
                   ),
               ],
             ),
@@ -1073,8 +1173,7 @@ class _KartuStat extends StatelessWidget {
   }
 }
 
-// Tooltip melayang di dekat kursor. Digambar di lapisan paling atas (Overlay) supaya
-// tidak tertutup widget lain. Satu objek per grafik.
+// Tooltip di Overlay supaya tidak tertutup widget lain.
 class _TipMelayang {
   OverlayEntry? _entry;
   Offset _kursor = Offset.zero;
@@ -1108,7 +1207,6 @@ class _TipMelayang {
   }
 }
 
-// Isi tooltip: kotak warna kecil lalu teks, di latar gelap.
 Widget _gelembungTip(Color warna, String teks) {
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -1131,7 +1229,7 @@ Widget _gelembungTip(Color warna, String teks) {
           ),
         ),
         const SizedBox(width: 8),
-        Text(teks, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Colors.white)),
+        Text(teks, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white)),
       ],
     ),
   );
@@ -1141,8 +1239,7 @@ Widget _gelembungTip(Color warna, String teks) {
 Duration _lamaAnimasiGrafik(BuildContext context) =>
     MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 900);
 
-// Grafik garis: tumbuh dari kiri ke kanan saat pertama tampil, dan tooltip di titik yang disorot kursor.
-// Animasi hanya jalan sekali; data yang dimuat ulang langsung tergambar tanpa animasi.
+// Animasi hanya sekali, saat pertama tampil.
 class _GrafikGarisInteraktif extends StatefulWidget {
   final List<String> label;
   final List<int> tahun;
@@ -1151,7 +1248,7 @@ class _GrafikGarisInteraktif extends StatefulWidget {
   final Color garis;
   final Color teks;
   final Color isiTitik;
-  final List<String> keterangan; // sejajar dengan label, isi tooltip
+  final List<String> keterangan;
 
   const _GrafikGarisInteraktif({
     required this.label,
@@ -1232,10 +1329,7 @@ class _GrafikGarisInteraktifState extends State<_GrafikGarisInteraktif> {
   }
 }
 
-// Donat dengan reaksi kursor: irisan di bawah kursor menebal dan yang lain memudar,
-// tooltip di dekat kursor menampilkan nama, jumlah, dan persen irisan itu, dan baris
-// legenda yang sesuai ikut tersorot (begitu juga sebaliknya). Saat pertama tampil,
-// irisan terisi searah jarum jam dari atas (sekali saja).
+// Donat dengan sorot irisan, tooltip, dan legenda yang saling terhubung.
 class _DonatPanel extends StatefulWidget {
   final List<double> nilai;
   final List<Color> warna;
@@ -1385,7 +1479,6 @@ class _LetakTip extends SingleChildLayoutDelegate {
   bool shouldRelayout(_LetakTip old) => old.kursor != kursor;
 }
 
-// Satu baris legenda: tersorot (latar berwarna tipis) saat irisannya atau barisnya disorot kursor.
 class _BarisLegenda extends StatelessWidget {
   final Widget isi;
   final bool aktif;
@@ -1414,7 +1507,7 @@ class _BarisLegenda extends StatelessWidget {
 
 class _GrafikDonat extends CustomPainter {
   static const tebal = 26.0;
-  static const tambah = 6.0; // tambahan tebal untuk irisan yang disorot
+  static const tambah = 6.0;
 
   final List<double> nilai;
   final List<Color> warna;
@@ -1432,7 +1525,7 @@ class _GrafikDonat extends CustomPainter {
     final kotak = Rect.fromLTWH(sisi, sisi, size.width - tebal - tambah, size.height - tebal - tambah);
     final celah = nilai.length > 1 ? 0.04 : 0.0;
     final batas = penuh * progres; // sudut terjauh yang sudah boleh tergambar
-    var mulai = 0.0; // sudut awal irisan, dihitung dari atas
+    var mulai = 0.0;
 
     for (var i = 0; i < nilai.length; i++) {
       final sapu = nilai[i] / total * penuh;

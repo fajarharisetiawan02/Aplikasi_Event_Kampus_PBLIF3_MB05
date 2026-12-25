@@ -8,8 +8,7 @@ class TicketService {
     return list.map((e) => TicketModel.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
-  // metode: "cash" (bayar tunai ke panitia) atau "qris". Event gratis mengabaikannya.
-  // Untuk event tim, kirim [namaTim] dan [anggota] (ketua ikut dihitung sebagai anggota).
+  // metode: "cash" atau "qris". Event tim kirim [namaTim] dan [anggota] (termasuk ketua).
   static Future<TicketModel> register({
     required int eventId,
     int jumlah = 1,

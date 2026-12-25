@@ -1,4 +1,3 @@
-import 'event_model.dart' show formatTanggal;
 
 class Notifikasi {
   final int id;
@@ -51,6 +50,18 @@ class Notifikasi {
         'hadir',
         'pendaftaran_dibatalkan',
         'event_dibatalkan',
+        'jadwal_berubah',
+        'refund_selesai',
+        'refund_ditolak',
+      }.contains(jenis);
+
+  // Status akun atau pengajuan dibuka di Profil.
+  bool get untukProfil => const {
+        'pengajuan_disetujui',
+        'pengajuan_ditolak',
+        'akses_dicabut',
+        'kembali_mahasiswa_disetujui',
+        'kembali_mahasiswa_ditolak',
       }.contains(jenis);
 
   bool get untukEventPenyelenggara => const {'event_disetujui', 'event_ditolak', 'event_dibatalkan'}.contains(jenis);
@@ -61,14 +72,27 @@ class Notifikasi {
 
   bool get untukPengajuanAdmin => jenis == 'pengajuan_baru';
 
-  // "5 menit lalu", "Kemarin", atau tanggal untuk yang sudah lama.
+  // Pengajuan penarikan baru: admin memprosesnya. Keputusan admin: penyelenggara melihat saldonya.
+  bool get untukPenarikanAdmin => jenis == 'penarikan_baru';
+
+  bool get untukRefundAdmin => jenis == 'refund_baru';
+
+  bool get untukKembaliAdmin => jenis == 'permintaan_kembali';
+
+  bool get untukPenarikanPenyelenggara =>
+      const {'penarikan_disetujui', 'penarikan_ditolak', 'penarikan_dicairkan'}.contains(jenis);
+
+  // Hari ini tampil jaraknya, hari lain cukup jam.
   String get waktuRelatif {
-    final selisih = DateTime.now().difference(dibuat);
+    final sekarang = DateTime.now();
+    final hariIni = dibuat.year == sekarang.year && dibuat.month == sekarang.month && dibuat.day == sekarang.day;
+    if (!hariIni) {
+      return '${dibuat.hour.toString().padLeft(2, '0')}.${dibuat.minute.toString().padLeft(2, '0')}';
+    }
+    final selisih = sekarang.difference(dibuat);
     if (selisih.inMinutes < 1) return 'Baru saja';
     if (selisih.inMinutes < 60) return '${selisih.inMinutes} menit lalu';
-    if (selisih.inHours < 24) return '${selisih.inHours} jam lalu';
-    if (selisih.inDays < 7) return '${selisih.inDays} hari lalu';
-    return formatTanggal(dibuat);
+    return '${selisih.inHours} jam lalu';
   }
 }
 
