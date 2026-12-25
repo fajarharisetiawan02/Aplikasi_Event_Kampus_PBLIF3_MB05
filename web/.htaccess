@@ -1,0 +1,10 @@
+# Web admin Flutter: semua alamat (mis. /keuangan/refund) diarahkan ke index.html,
+# supaya refresh atau tautan langsung tidak menghasilkan "halaman tidak ditemukan".
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . /index.html [L]
+</IfModule>

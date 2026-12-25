@@ -1,11 +1,11 @@
 {
-    "name": "aplikasi_event_kampus_pblfi3_mb05",
-    "short_name": "aplikasi_event_kampus_pblfi3_mb05",
+    "name": "EventIn Admin",
+    "short_name": "EventIn",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "EventIn, aplikasi informasi dan pendaftaran event kampus.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
