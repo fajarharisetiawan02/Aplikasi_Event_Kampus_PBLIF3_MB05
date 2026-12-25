@@ -7,6 +7,9 @@ use App\Models\Panitia;
 use App\Models\PengajuanPenyelenggara;
 use App\Models\Registration;
 use App\Models\User;
+use App\Services\EmailKeputusan;
+use App\Services\PencabutanPenyelenggara;
+use App\Support\Waktu;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,14 +26,15 @@ class PengajuanPenyelenggaraController extends Controller
         $data = $request->validate([
             'organisasi' => ['required', 'string', 'min:3', 'max:100'],
             'jabatan' => ['required', 'string', 'min:2', 'max:60'],
-            'bukti_url' => ['nullable', 'string', 'max:500'],
+            'bukti_url' => ['required', 'string', 'max:500'],
         ], [
             'organisasi.min' => 'Nama organisasi minimal 3 karakter.',
             'jabatan.min' => 'Jabatan minimal 2 karakter.',
+            'bukti_url.required' => 'Bukti wajib diunggah.',
         ]);
 
         if ($user->is_admin || $user->isPenyelenggara()) {
-            return response()->json(['message' => 'Akunmu sudah bisa membuat event.'], 422);
+            return response()->json(['message' => 'Akun Anda sudah bisa membuat event.'], 422);
         }
 
         if ($user->isPanitia()) {
@@ -38,7 +42,7 @@ class PengajuanPenyelenggaraController extends Controller
         }
 
         if ($user->pengajuanPenyelenggara()->where('status', 'menunggu')->exists()) {
-            return response()->json(['message' => 'Pengajuanmu masih menunggu persetujuan admin.'], 422);
+            return response()->json(['message' => 'Pengajuan Anda masih menunggu persetujuan admin.'], 422);
         }
 
         if ($pesan = $this->pesanTiketAktif($user)) {
@@ -58,15 +62,15 @@ class PengajuanPenyelenggaraController extends Controller
         ], 201);
     }
 
-    // CREATE: unggah bukti (foto surat tugas atau SK pengurus)
+    // CREATE: unggah bukti (foto atau PDF surat tugas atau SK pengurus)
     public function uploadBukti(Request $request): JsonResponse
     {
         $request->validate([
-            'bukti' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'bukti' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
         ], [
-            'bukti.image' => 'File harus berupa gambar.',
-            'bukti.mimes' => 'Format gambar harus JPG, PNG, atau WEBP.',
-            'bukti.max' => 'Ukuran gambar maksimal 2 MB.',
+            'bukti.file' => 'Bukti harus berupa file.',
+            'bukti.mimes' => 'Format bukti harus JPG, PNG, WEBP, atau PDF.',
+            'bukti.max' => 'Ukuran bukti maksimal 2 MB.',
         ]);
 
         $path = $request->file('bukti')->store('bukti-penyelenggara', 'public');
@@ -124,7 +128,8 @@ class PengajuanPenyelenggaraController extends Controller
         });
 
         Notifikasi::kirim($pemohon, 'pengajuan_disetujui', 'Pengajuan disetujui',
-            'Akunmu kini bisa membuat event. Masuk ulang untuk membuka mode penyelenggara.', ['pengajuan_id' => $pengajuan->id]);
+            'Akun Anda kini bisa membuat event. Masuk ulang untuk membuka mode penyelenggara.', ['pengajuan_id' => $pengajuan->id]);
+        EmailKeputusan::pengajuanDisetujui($pengajuan);
 
         return response()->json([
             'message' => $pemohon->nama . ' kini menjadi penyelenggara.',
@@ -148,7 +153,8 @@ class PengajuanPenyelenggaraController extends Controller
         $this->putuskan($pengajuan, 'ditolak', $request->user(), $data['alasan']);
 
         Notifikasi::kirim($pengajuan->user_id, 'pengajuan_ditolak', 'Pengajuan ditolak',
-            "Pengajuan penyelenggaramu ditolak. Alasan: {$data['alasan']}", ['pengajuan_id' => $pengajuan->id]);
+            "Pengajuan penyelenggara Anda ditolak. Alasan: {$data['alasan']}", ['pengajuan_id' => $pengajuan->id]);
+        EmailKeputusan::pengajuanDitolak($pengajuan, $data['alasan']);
 
         return response()->json([
             'message' => 'Pengajuan ditolak.',
@@ -172,21 +178,21 @@ class PengajuanPenyelenggaraController extends Controller
 
         $pemohon = $pengajuan->user;
 
+        // Event yang belum selesai atau saldo yang belum ditarik harus beres dulu.
+        $hambatan = PencabutanPenyelenggara::hambatan($pemohon);
+        if ($hambatan['ada']) {
+            return response()->json(['message' => PencabutanPenyelenggara::pesanAdmin($pemohon, $hambatan)], 422);
+        }
+
         DB::transaction(function () use ($pengajuan, $pemohon, $request, $data) {
-            $roles = array_values(array_filter($pemohon->roles ?? ['user'], fn ($r) => $r !== 'event_organizer'));
-            $pemohon->forceFill(['roles' => $roles ?: ['user']])->save();
+            PencabutanPenyelenggara::cabut($pemohon);
 
             $this->putuskan($pengajuan, 'dicabut', $request->user(), $data['alasan']);
-
-            $panitia = Panitia::whereHas('event', fn ($q) => $q->where('organizer_id', $pemohon->id))->get();
-            foreach ($panitia as $p) {
-                $p->forceFill(['nonaktif_at' => now()])->save();
-                $p->user->tokens()->delete();
-            }
         });
 
         Notifikasi::kirim($pemohon, 'akses_dicabut', 'Akses penyelenggara dicabut',
-            "Akses penyelenggaramu dicabut. Alasan: {$data['alasan']}", ['pengajuan_id' => $pengajuan->id]);
+            "Akses penyelenggara Anda dicabut. Alasan: {$data['alasan']}", ['pengajuan_id' => $pengajuan->id]);
+        EmailKeputusan::aksesDicabut($pengajuan, $data['alasan']);
 
         return response()->json([
             'message' => $pemohon->nama . ' kembali menjadi mahasiswa biasa.',
@@ -211,19 +217,19 @@ class PengajuanPenyelenggaraController extends Controller
         $tiket = Registration::with('event')
             ->where('user_id', $user->id)
             ->whereIn('status', Registration::AKTIF)
-            ->whereHas('event', fn ($q) => $q->whereDate('tanggal', '>=', today()))
+            ->whereHas('event', fn ($q) => $q->whereDate('tanggal', '>=', Waktu::hariIni()))
             ->first();
 
         if (! $tiket) {
             return null;
         }
 
-        $subjek = $untukAdmin ? $user->nama . ' masih' : 'Kamu masih';
+        $subjek = $untukAdmin ? $user->nama . ' masih' : 'Anda masih';
 
         return "$subjek punya tiket untuk event \"{$tiket->event->judul}\" yang belum selesai. "
             . ($untukAdmin
                 ? 'Pengajuan bisa disetujui setelah acara itu selesai atau pendaftarannya dibatalkan.'
-                : 'Pengajuan bisa dilakukan setelah acaranya selesai atau pendaftaranmu dibatalkan.');
+                : 'Pengajuan bisa dilakukan setelah acaranya selesai atau pendaftaran Anda dibatalkan.');
     }
 
     private function forbidden(): JsonResponse

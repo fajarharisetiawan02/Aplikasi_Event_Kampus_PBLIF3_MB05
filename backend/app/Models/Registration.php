@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Registration extends Model
 {
@@ -39,6 +40,28 @@ class Registration extends Model
         return $this->belongsTo(TicketType::class);
     }
 
+    public function refund(): HasOne
+    {
+        return $this->hasOne(Refund::class);
+    }
+
+    // Refund hanya untuk tiket QRIS yang sudah dibayar dari event yang dibatalkan.
+    // Refund hanya untuk uang QRIS yang masuk ke platform.
+    public function bisaRefund(): bool
+    {
+        return $this->relationLoaded('event')
+            && $this->event->status === 'cancelled'
+            && $this->metode === 'qris'
+            && $this->status === 'lunas'
+            && $this->total_harga > 0
+            && $this->refund === null;
+    }
+
+    public function nominalRefund(): int
+    {
+        return (int) ($this->pay_amount ?: $this->total_harga);
+    }
+
     public function isAktif(): bool
     {
         return in_array($this->status, self::AKTIF, true);
@@ -68,6 +91,8 @@ class Registration extends Model
 
         if ($this->relationLoaded('event')) {
             $data['event'] = $this->event->toApiArray();
+            $data['bisa_refund'] = $this->bisaRefund();
+            $data['refund'] = $this->refund?->toApiArray();
 
             // Data QRIS hanya untuk pemilik tiket (relasi event dimuat saat tiket sendiri ditampilkan).
             if ($this->metode === 'qris' && $this->paykita_order_id) {

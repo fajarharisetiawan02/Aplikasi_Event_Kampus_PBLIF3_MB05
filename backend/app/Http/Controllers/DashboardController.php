@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Event;
 use App\Models\Registration;
+use App\Support\Waktu;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -21,7 +22,7 @@ class DashboardController extends Controller
 
         $bolehKelola = $user->is_admin || in_array('event_organizer', $user->roles ?? [], true);
         if (! $bolehKelola) {
-            return response()->json(['message' => 'Kamu tidak punya akses ke dashboard penyelenggara.'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses ke dashboard penyelenggara.'], 403);
         }
 
         $eventQuery = fn () => Event::query()
@@ -46,7 +47,7 @@ class DashboardController extends Controller
                 'total_event' => $eventQuery()->count(),
                 'event_aktif' => $eventQuery()
                     ->where('status', 'published')
-                    ->whereDate('tanggal', '>=', today())
+                    ->whereDate('tanggal', '>=', Waktu::hariIni())
                     ->count(),
                 'tiket_terjual' => (int) $pendaftaran()->whereIn('status', self::TERJUAL)->sum('jumlah'),
                 'peserta_hadir' => (int) $pendaftaran()->where('status', 'hadir')->sum('jumlah'),

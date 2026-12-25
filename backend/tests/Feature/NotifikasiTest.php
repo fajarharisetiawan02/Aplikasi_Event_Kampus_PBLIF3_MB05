@@ -169,7 +169,7 @@ class NotifikasiTest extends TestCase
 
         Sanctum::actingAs($eo);
         $this->postJson('/api/events', [
-            'judul' => 'Seminar Baru', 'deskripsi' => 'Deskripsi', 'kategori' => 'Seminar',
+            'judul' => 'Seminar Baru', 'deskripsi' => 'Deskripsi', 'kategori' => 'Seminar', 'banner_url' => 'https://contoh.test/banner.jpg',
             'tanggal' => now()->addDays(5)->toDateString(), 'lokasi' => 'Aula', 'harga' => 0, 'kuota' => 50,
         ])->assertCreated();
 
@@ -182,7 +182,7 @@ class NotifikasiTest extends TestCase
         $admin = $this->akun('admin@tes.test', ['user'], true);
         $eo = $this->akun('eo@tes.test', ['user', 'event_organizer']);
         $data = [
-            'judul' => 'Seminar Draft', 'deskripsi' => 'Deskripsi', 'kategori' => 'Seminar',
+            'judul' => 'Seminar Draft', 'deskripsi' => 'Deskripsi', 'kategori' => 'Seminar', 'banner_url' => 'https://contoh.test/banner.jpg',
             'tanggal' => now()->addDays(5)->toDateString(), 'lokasi' => 'Aula', 'harga' => 0, 'kuota' => 50,
             'status' => 'draft',
         ];
@@ -251,14 +251,18 @@ class NotifikasiTest extends TestCase
         $this->assertSame(['pendaftar_baru'], $this->jenis($eo));
     }
 
-    public function test_daftar_event_berbayar_tunai_menunggu_pembayaran(): void
+    public function test_daftar_event_berbayar_menunggu_pembayaran(): void
     {
+        $this->mock(\App\Services\PayKitaService::class, function ($m) {
+            $m->shouldReceive('buatOrder')->andReturn(['id' => 'ORD-1', 'pay_amount' => 50001]);
+            $m->shouldReceive('ambilOrder')->andReturn(['status' => 'paid']);
+        });
         $eo = $this->akun('eo@tes.test', ['user', 'event_organizer']);
         $mhs = $this->akun('mhs@tes.test');
         $event = $this->buatEvent($eo);
 
         Sanctum::actingAs($mhs);
-        $this->postJson("/api/events/{$event->id}/register", ['metode' => 'cash'])->assertCreated();
+        $this->postJson("/api/events/{$event->id}/register", ['metode' => 'qris'])->assertCreated();
 
         $this->assertSame(['menunggu_pembayaran'], $this->jenis($mhs));
         $this->assertSame(['pendaftar_baru'], $this->jenis($eo));
@@ -269,13 +273,13 @@ class NotifikasiTest extends TestCase
         $eo = $this->akun('eo@tes.test', ['user', 'event_organizer']);
         $mhs = $this->akun('mhs@tes.test');
         $event = $this->buatEvent($eo);
-        $reg = $this->daftar($mhs, $event, 'menunggu_pembayaran');
+        $reg = $this->daftar($mhs, $event, 'lunas');
+        $event->forceFill(['tanggal' => \App\Support\Waktu::hariIni()->toDateString()])->save();
 
         Sanctum::actingAs($eo);
-        $this->putJson("/api/tickets/{$reg->id}/status", ['status' => 'lunas'])->assertOk();
         $this->putJson("/api/tickets/{$reg->id}/status", ['status' => 'hadir'])->assertOk();
 
-        $this->assertEqualsCanonicalizing(['pembayaran_lunas', 'hadir'], $this->jenis($mhs));
+        $this->assertSame(['hadir'], $this->jenis($mhs));
     }
 
     public function test_peserta_membatalkan_tiket_memberi_tahu_penyelenggara(): void
@@ -297,7 +301,7 @@ class NotifikasiTest extends TestCase
         $mhs = $this->akun('mhs@tes.test');
 
         Sanctum::actingAs($mhs);
-        $id = $this->postJson('/api/pengajuan-penyelenggara', ['organisasi' => 'BEM Polibatam', 'jabatan' => 'Ketua'])
+        $id = $this->postJson('/api/pengajuan-penyelenggara', ['organisasi' => 'BEM Polibatam', 'jabatan' => 'Ketua', 'bukti_url' => 'http://x.test/b.png'])
             ->assertCreated()->json('data.id');
         $this->assertSame(['pengajuan_baru'], $this->jenis($admin));
 
@@ -315,7 +319,7 @@ class NotifikasiTest extends TestCase
         $mhs = $this->akun('mhs@tes.test');
 
         Sanctum::actingAs($mhs);
-        $id = $this->postJson('/api/pengajuan-penyelenggara', ['organisasi' => 'UKM Fiktif', 'jabatan' => 'Anggota'])
+        $id = $this->postJson('/api/pengajuan-penyelenggara', ['organisasi' => 'UKM Fiktif', 'jabatan' => 'Anggota', 'bukti_url' => 'http://x.test/b.png'])
             ->assertCreated()->json('data.id');
 
         Sanctum::actingAs($admin);

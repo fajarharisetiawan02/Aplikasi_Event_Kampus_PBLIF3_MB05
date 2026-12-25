@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Notifikasi;
 use App\Models\Panitia;
 use App\Models\Registration;
+use App\Services\EmailTiket;
+use App\Support\Waktu;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -57,7 +59,7 @@ class PanitiaScanController extends Controller
         }
 
         if ($reg->event_id !== $panitia->event_id) {
-            return $this->hasil('event_lain', 'Tiket ini bukan untuk event yang kamu jaga.');
+            return $this->hasil('event_lain', 'Tiket ini bukan untuk event yang Anda jaga.');
         }
 
         if ($reg->status === 'dibatalkan') {
@@ -72,6 +74,15 @@ class PanitiaScanController extends Controller
             return $this->hasil('sudah_dipakai', 'Tiket ini sudah dipakai check-in sebelumnya.', $reg);
         }
 
+        // Tiket hanya berlaku pada hari event (menurut WIB), tidak sebelum dan tidak sesudahnya.
+        $tanggalEvent = $panitia->event->tanggal?->toDateString();
+
+        if ($tanggalEvent !== Waktu::hariIni()->toDateString()) {
+            $tanggalTeks = Waktu::tanggal($panitia->event->tanggal);
+
+            return $this->hasil('bukan_hari_event', "Check-in hanya dapat dilakukan pada hari event ({$tanggalTeks}).", $reg);
+        }
+
         // Update bersyarat: kalau dua panitia scan bersamaan, hanya satu yang berhasil.
         $berubah = Registration::whereKey($reg->id)->where('status', 'lunas')->update(['status' => 'hadir']);
 
@@ -80,9 +91,12 @@ class PanitiaScanController extends Controller
         }
 
         Notifikasi::kirim($reg->user_id, 'hadir', 'Check-in berhasil',
-            "Kehadiranmu di \"{$panitia->event->judul}\" sudah dicatat.", ['event_id' => $reg->event_id, 'registration_id' => $reg->id]);
+            "Kehadiran Anda di \"{$panitia->event->judul}\" sudah dicatat.", ['event_id' => $reg->event_id, 'registration_id' => $reg->id]);
 
-        return $this->hasil('berhasil', 'Check-in berhasil.', $reg->fresh('user'), $panitia);
+        $reg = $reg->fresh('user');
+        EmailTiket::hadir($reg);
+
+        return $this->hasil('berhasil', 'Check-in berhasil.', $reg, $panitia);
     }
 
     private function hasil(string $hasil, string $pesan, ?Registration $reg = null, ?Panitia $panitia = null): JsonResponse

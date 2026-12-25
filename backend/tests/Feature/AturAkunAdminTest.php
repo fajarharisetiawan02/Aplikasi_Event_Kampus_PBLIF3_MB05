@@ -108,7 +108,8 @@ class AturAkunAdminTest extends TestCase
     public function test_seeder_di_lokal_membuat_akun_bawaan_dan_tidak_menimpa_yang_ada(): void
     {
         $this->seed(DatabaseSeeder::class);
-        $this->postJson('/api/login', ['email' => 'admin@kampus.ac.id', 'password' => 'admin123'])->assertOk();
+        $this->assertTrue(User::where('email', 'admin@kampus.ac.id')->where('is_admin', true)->exists());
+        $this->postJson('/api/login', ['email' => 'admin@kampus.ac.id', 'password' => 'admin123'])->assertUnauthorized();
 
         // Seeder dijalankan lagi setelah kata sandi diganti: tidak dikembalikan.
         User::where('email', 'admin@kampus.ac.id')->update(['password' => bcrypt('sandi-baru-123')]);

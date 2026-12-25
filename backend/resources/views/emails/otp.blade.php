@@ -1,10 +1,8 @@
-<!DOCTYPE html>
-<html lang="id">
-<body style="font-family: Arial, sans-serif; color: #1a1d2e; line-height: 1.5;">
-    <p>Halo {{ $nama }},</p>
-    <p>Gunakan kode berikut untuk memverifikasi email akun EventIn kamu:</p>
-    <p style="font-size: 28px; font-weight: bold; letter-spacing: 6px; margin: 16px 0;">{{ $kode }}</p>
-    <p>Kode berlaku {{ $menit }} menit. Jangan berikan kode ini kepada siapa pun.</p>
-    <p>Kalau kamu tidak mendaftar di EventIn, abaikan email ini.</p>
-</body>
-</html>
+@extends('emails._layout', ['namaPenerima' => $nama])
+@section('judul', 'Kode verifikasi')
+@section('isi')
+  <p style="font-size:15px;line-height:1.65;margin:0 0 18px;">Masukkan kode berikut di aplikasi EventIn untuk memverifikasi email Anda.</p>
+  @include('emails._kode', ['label' => 'Kode verifikasi', 'kode' => $kode])
+  <p style="font-size:14px;line-height:1.65;margin:0 0 8px;">Kode berlaku {{ $menit }} menit. Jangan berikan kode ini kepada siapa pun.</p>
+  <p style="font-size:14px;line-height:1.65;color:#6B7280;margin:0;">Jika Anda tidak mendaftar di EventIn, abaikan email ini.</p>
+@endsection

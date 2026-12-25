@@ -79,7 +79,7 @@ class EventBannerTest extends TestCase
             'judul' => 'Seminar Banner',
             'deskripsi' => 'Deskripsi.',
             'kategori' => 'Seminar',
-            'tanggal' => '2026-12-20',
+            'tanggal' => now()->addMonths(2)->toDateString(),
             'waktu' => '09.00 WIB',
             'lokasi' => 'Aula',
             'harga' => 0,
@@ -91,5 +91,48 @@ class EventBannerTest extends TestCase
         $this->assertSame('storage/banners/abc.jpg', Event::first()->getRawOriginal('banner_url'));
         $this->assertStringEndsWith('/api/banners/abc.jpg', $res->json('data.banner_url'));
         $this->assertStringStartsWith('http', $res->json('data.banner_url'));
+    }
+
+    private function dataEvent(array $extra = []): array
+    {
+        return array_merge([
+            'judul' => 'Seminar Contoh',
+            'deskripsi' => 'Deskripsi event contoh.',
+            'kategori' => 'Seminar',
+            'tanggal' => now()->addMonths(2)->toDateString(),
+            'lokasi' => 'Aula Polibatam',
+            'harga' => 0,
+            'kuota' => 50,
+        ], $extra);
+    }
+
+    public function test_event_tanpa_banner_ditolak(): void
+    {
+        $res = $this->actingAs($this->eo(), 'sanctum')->postJson('/api/events', $this->dataEvent());
+
+        $res->assertStatus(422)->assertJsonValidationErrors('banner_url');
+        $this->assertSame('Banner event wajib diunggah.', $res->json('errors.banner_url.0'));
+        $this->assertDatabaseCount('events', 0);
+    }
+
+    public function test_event_dengan_banner_diterima(): void
+    {
+        $this->actingAs($this->eo(), 'sanctum')
+            ->postJson('/api/events', $this->dataEvent(['banner_url' => 'https://contoh.test/banner.jpg']))
+            ->assertCreated();
+    }
+
+    public function test_mengedit_event_lama_tanpa_banner_harus_mengunggah_banner(): void
+    {
+        $eo = $this->eo();
+        $event = new Event();
+        $event->forceFill($this->dataEvent(['kuota_terjual' => 0, 'status' => 'published', 'organizer_id' => $eo->id]))->save();
+
+        $this->actingAs($eo, 'sanctum')->putJson("/api/events/{$event->id}", $this->dataEvent())
+            ->assertStatus(422)->assertJsonValidationErrors('banner_url');
+
+        $this->actingAs($eo, 'sanctum')
+            ->putJson("/api/events/{$event->id}", $this->dataEvent(['banner_url' => 'https://contoh.test/banner.jpg']))
+            ->assertOk();
     }
 }

@@ -64,7 +64,7 @@ class PengajuanPenyelenggaraTest extends TestCase
 
     private function data(array $extra = []): array
     {
-        return array_merge(['organisasi' => 'HIMA Informatika', 'jabatan' => 'Ketua'], $extra);
+        return array_merge(['organisasi' => 'HIMA Informatika', 'jabatan' => 'Ketua', 'bukti_url' => 'http://x.test/b.png'], $extra);
     }
 
     private function ajukan(User $mhs, array $extra = []): PengajuanPenyelenggara
@@ -95,7 +95,7 @@ class PengajuanPenyelenggaraTest extends TestCase
     {
         $this->actingAs($this->user('mhs@tes.test'), 'sanctum')
             ->postJson('/api/pengajuan-penyelenggara', ['organisasi' => 'ab', 'jabatan' => ''])
-            ->assertStatus(422)->assertJsonValidationErrors(['organisasi', 'jabatan']);
+            ->assertStatus(422)->assertJsonValidationErrors(['organisasi', 'jabatan', 'bukti_url']);
     }
 
     public function test_tidak_bisa_mengajukan_dua_kali_selagi_menunggu(): void
@@ -140,7 +140,7 @@ class PengajuanPenyelenggaraTest extends TestCase
         $this->actingAs($this->admin(), 'sanctum')->postJson('/api/pengajuan-penyelenggara', $this->data())->assertStatus(422);
     }
 
-    public function test_unggah_bukti_gambar(): void
+    public function test_unggah_bukti_gambar_atau_pdf(): void
     {
         Storage::fake('public');
         $mhs = $this->user('mhs@tes.test');
@@ -150,8 +150,23 @@ class PengajuanPenyelenggaraTest extends TestCase
             ->assertCreated()
             ->assertJsonStructure(['data' => ['bukti_url']]);
 
-        $this->actingAs($mhs, 'sanctum')
+        $pdf = $this->actingAs($mhs, 'sanctum')
             ->post('/api/pengajuan-penyelenggara/bukti', ['bukti' => UploadedFile::fake()->create('sk.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
+            ->assertCreated();
+        $this->assertStringEndsWith('.pdf', $pdf->json('data.bukti_url'));
+    }
+
+    public function test_unggah_bukti_menolak_format_lain_dan_file_terlalu_besar(): void
+    {
+        Storage::fake('public');
+        $mhs = $this->user('mhs@tes.test');
+
+        $this->actingAs($mhs, 'sanctum')
+            ->post('/api/pengajuan-penyelenggara/bukti', ['bukti' => UploadedFile::fake()->create('sk.docx', 10, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')], ['Accept' => 'application/json'])
+            ->assertStatus(422);
+
+        $this->actingAs($mhs, 'sanctum')
+            ->post('/api/pengajuan-penyelenggara/bukti', ['bukti' => UploadedFile::fake()->create('besar.pdf', 3000, 'application/pdf')], ['Accept' => 'application/json'])
             ->assertStatus(422);
     }
 
@@ -279,16 +294,23 @@ class PengajuanPenyelenggaraTest extends TestCase
         $panitia->forceFill(['aktif_at' => now()])->save();
         $token = $this->postJson('/api/login', ['email' => 'budi@tes.test', 'password' => $password])->assertOk()->json('data.token');
 
+        // Event sudah selesai, jadi tidak lagi menahan pencabutan.
+        $event->forceFill(['tanggal' => '2026-01-10'])->save();
+
         $p = PengajuanPenyelenggara::firstOrFail();
         $this->app['auth']->forgetGuards();
         $this->actingAs($this->admin(), 'sanctum')->putJson("/api/pengajuan-penyelenggara/{$p->id}/cabut", ['alasan' => 'Organisasi bubar'])->assertOk();
 
         $this->assertNotNull($panitia->fresh()->nonaktif_at);
         $this->assertSame(0, $panitia->user->tokens()->count());
-        $this->postJson('/api/login', ['email' => 'budi@tes.test', 'password' => $password])->assertForbidden();
 
         $this->app['auth']->forgetGuards();
         $this->actingAs($panitia->user->fresh(), 'sanctum')->postJson('/api/panitia/scan', ['kode' => 'EVT-AAAA1111'])->assertForbidden();
+
+        // Event-nya sudah lewat, jadi akun panitia dibersihkan otomatis dan tidak bisa masuk lagi.
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/login', ['email' => 'budi@tes.test', 'password' => $password])->assertUnauthorized();
+        $this->assertDatabaseMissing('users', ['email' => 'budi@tes.test']);
         $this->assertNotEmpty($token);
     }
 

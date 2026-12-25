@@ -15,7 +15,7 @@ class PanitiaUndangan extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Undangan menjadi panitia ' . $this->panitia->event->judul);
+        return new Envelope(subject: 'Undangan panitia: ' . $this->panitia->event->judul);
     }
 
     public function content(): Content
