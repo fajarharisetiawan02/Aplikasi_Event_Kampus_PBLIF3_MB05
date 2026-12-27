@@ -5,12 +5,11 @@ import 'package:archive/archive.dart';
 
 import '../models/laporan_admin_model.dart';
 
-// Membuat berkas Excel (.xlsx) laporan event lengkap dengan logo, kartu ringkasan, dan tabel berwarna.
-// Berkas .xlsx hanyalah zip berisi XML, jadi dibuat langsung tanpa paket Excel tambahan.
+// File .xlsx dibuat langsung dari zip XML, tanpa paket Excel.
 
 const _namaSheet = 'Laporan Event';
 const _barisJudul = 10; // baris judul tabel
-const _lebarKolom = [6, 36, 14, 22, 14, 13, 9, 10, 9, 17];
+const _lebarKolom = [6, 36, 14, 14, 22, 10, 9, 9, 17, 13];
 const _kolom = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
 // Nomor gaya (urutan cellXfs di _gaya()).
@@ -102,8 +101,8 @@ String _gaya() {
     xf(font: 3, h: 'right'), // 3 meta
     for (var k = 0; k < 4; k++) xf(font: 9, fill: 5 + k, border: 3, h: 'left', indent: 1), // 4-7 label kartu
     for (var k = 0; k < 4; k++) xf(font: 5 + k, fill: 5 + k, border: 3, h: 'left', indent: 1), // 8-11 nilai kartu
-    xf(border: 1, h: 'left', indent: 1), // 12
-    xf(fill: 3, border: 1, h: 'left', indent: 1), // 13
+    xf(border: 1, h: 'left', indent: 1, bungkus: true), // 12 teks, turun baris kalau panjang
+    xf(fill: 3, border: 1, h: 'left', indent: 1, bungkus: true), // 13
     xf(border: 1, h: 'center'), // 14
     xf(fill: 3, border: 1, h: 'center'), // 15
     xf(border: 1, num: 164, h: 'center'), // 16
@@ -143,6 +142,7 @@ String _sheet({
   required String periode,
   required String kategori,
   required String dicetak,
+  required String Function(LaporanBaris) statusTeks,
 }) {
   final sel = <int, Map<int, String>>{};
   final tinggi = <int, int>{};
@@ -171,7 +171,7 @@ String _sheet({
   }
 
   // Kop: logo di kiri (gambar), judul dan keterangan di kanan.
-  gabungkan(1, 2, 1, 9, _gTitle, 'Laporan Event EventIn');
+  gabungkan(1, 2, 1, 9, _gTitle, 'Laporan Event');
   gabungkan(2, 2, 2, 9, _gMeta, 'Periode : $periode');
   gabungkan(3, 2, 3, 9, _gMeta, 'Kategori : $kategori');
   gabungkan(4, 2, 4, 9, _gMeta, 'Dicetak : $dicetak');
@@ -202,9 +202,9 @@ String _sheet({
   tinggi[9] = 10;
 
   // Judul tabel.
-  const judul = ['No', 'Event', 'Kategori', 'Penyelenggara', 'Tanggal acara', 'Status', 'Kuota', 'Terjual', 'Hadir', 'Pendapatan'];
+  const judul = ['No', 'Event', 'Kategori', 'Tanggal', 'Penyelenggara', 'Terjual', 'Kuota', 'Hadir', 'Pendapatan', 'Status'];
   for (var c = 0; c < judul.length; c++) {
-    final gaya = (c >= 1 && c <= 3) ? _gJudulKiri : (c == 9 ? _gJudulKanan : _gJudulTengah);
+    final gaya = (c == 1 || c == 2 || c == 4) ? _gJudulKiri : (c == 8 ? _gJudulKanan : _gJudulTengah);
     taruh(_barisJudul, c, gaya, judul[c]);
   }
   tinggi[_barisJudul] = 26;
@@ -217,18 +217,23 @@ String _sheet({
     taruh(r, 0, z ? _gTengahZ : _gTengah, i + 1, true);
     taruh(r, 1, z ? _gTeksZ : _gTeks, x.judul);
     taruh(r, 2, z ? _gTeksZ : _gTeks, x.kategori);
-    taruh(r, 3, z ? _gTeksZ : _gTeks, x.penyelenggara);
     if (x.tanggal != null) {
-      taruh(r, 4, z ? _gTanggalZ : _gTanggal, _serial(x.tanggal!), true);
+      taruh(r, 3, z ? _gTanggalZ : _gTanggal, _serial(x.tanggal!), true);
     } else {
-      taruh(r, 4, z ? _gTengahZ : _gTengah, '-');
+      taruh(r, 3, z ? _gTengahZ : _gTengah, '-');
     }
-    taruh(r, 5, x.dibatalkan ? _gBatal : _gTerbit, x.dibatalkan ? 'Dibatalkan' : 'Terbit');
+    taruh(r, 4, z ? _gTeksZ : _gTeks, x.penyelenggara);
+    taruh(r, 5, z ? _gAngkaZ : _gAngka, x.tiketTerjual, true);
     taruh(r, 6, z ? _gAngkaZ : _gAngka, x.kuota, true);
-    taruh(r, 7, z ? _gAngkaZ : _gAngka, x.tiketTerjual, true);
-    taruh(r, 8, z ? _gAngkaZ : _gAngka, x.hadir, true);
-    taruh(r, 9, z ? _gRupiahZ : _gRupiah, x.pendapatan, true);
-    tinggi[r] = 22;
+    taruh(r, 7, z ? _gAngkaZ : _gAngka, x.hadir, true);
+    taruh(r, 8, z ? _gRupiahZ : _gRupiah, x.pendapatan, true);
+    final status = statusTeks(x);
+    taruh(r, 9, status == 'Terbit' ? _gTerbit : _gBatal, status);
+    // Teks panjang turun ke baris berikutnya; tinggi baris menyesuaikan perkiraan jumlah barisnya.
+    int barisTeks(String s, int lebar) => (s.length / lebar).ceil().clamp(1, 20).toInt();
+    final jumlahBaris = [barisTeks(x.judul, 33), barisTeks(x.kategori, 12), barisTeks(x.penyelenggara, 20)]
+        .reduce((a, b) => a > b ? a : b);
+    tinggi[r] = jumlahBaris == 1 ? 22 : 15 * jumlahBaris + 8;
     r++;
   }
   final akhirData = r - 1;
@@ -236,17 +241,19 @@ String _sheet({
   // Baris total.
   taruh(r, 0, _gTotalLabel);
   taruh(r, 1, _gTotalLabel, 'Total');
-  for (var c = 2; c <= 6; c++) {
+  for (var c = 2; c <= 4; c++) {
     taruh(r, c, _gTotalLabel);
   }
-  taruh(r, 7, _gTotalAngka, total.tiketTerjual, true);
-  taruh(r, 8, _gTotalAngka, total.hadir, true);
-  taruh(r, 9, _gTotalRupiah, total.pendapatan, true);
+  taruh(r, 5, _gTotalAngka, total.tiketTerjual, true);
+  taruh(r, 6, _gTotalLabel);
+  taruh(r, 7, _gTotalAngka, total.hadir, true);
+  taruh(r, 8, _gTotalRupiah, total.pendapatan, true);
+  taruh(r, 9, _gTotalLabel);
   tinggi[r] = 24;
   r += 2;
 
   gabungkan(r, 0, r, 9, _gFooter,
-      'EventIn - Kelola Event Kampus Lebih Mudah   |   Total ${total.event} event   |   Dicetak: $dicetak');
+      'EventIn - Informasi dan Pendaftaran Event Kampus   |   Total ${total.event} event');
   final terakhir = r;
 
   final b = StringBuffer()
@@ -285,20 +292,32 @@ String _sheet({
   return b.toString();
 }
 
-String _gambar() {
-  // Logo persegi 84 pt di pojok kiri atas.
-  const ukuran = 84 * 12700;
+// Lebar dan tinggi PNG dibaca dari kepala berkasnya (byte 16-23).
+(int, int) _ukuranPng(Uint8List p) {
+  if (p.length < 24) return (1, 1);
+  int besar(int i) => (p[i] << 24) | (p[i + 1] << 16) | (p[i + 2] << 8) | p[i + 3];
+  final w = besar(16), h = besar(20);
+  return (w <= 0 ? 1 : w, h <= 0 ? 1 : h);
+}
+
+// Logo di pojok kiri atas, lebar mengikuti rasio.
+String _gambar(Uint8List logo) {
+  final (w, h) = _ukuranPng(logo);
+  const tinggi = 56 * 12700;
+  final lebar = (tinggi * w / h).round();
+  const kiri = 8 * 12700;
+  const atas = 4 * 12700;
+
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
       'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-      '<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>95250</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from>'
-      '<xdr:ext cx="$ukuran" cy="$ukuran"/>'
+      '<xdr:absoluteAnchor><xdr:pos x="$kiri" y="$atas"/><xdr:ext cx="$lebar" cy="$tinggi"/>'
       '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo EventIn" descr="Logo EventIn"/>'
       '<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
       '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
-      '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$ukuran" cy="$ukuran"/></a:xfrm>'
-      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>';
+      '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$lebar" cy="$tinggi"/></a:xfrm>'
+      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>';
 }
 
 String _rels(List<(String, String, String)> daftar) {
@@ -316,7 +335,8 @@ Uint8List buatXlsxLaporan({
   required String periode,
   required String kategori,
   required String dicetak,
-  required Uint8List logo,
+  required String Function(LaporanBaris) statusTeks,
+  required Uint8List logo, // logo lengkap EventIn (ikon dan tulisan)
 }) {
   const tipe = 'application/vnd.openxmlformats-officedocument';
   final contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -352,9 +372,9 @@ Uint8List buatXlsxLaporan({
   tambah('xl/workbook.xml', buku);
   tambah('xl/_rels/workbook.xml.rels', _rels([('rId1', 'worksheet', 'worksheets/sheet1.xml'), ('rId2', 'styles', 'styles.xml')]));
   tambah('xl/styles.xml', _gaya());
-  tambah('xl/worksheets/sheet1.xml', _sheet(baris: baris, total: total, periode: periode, kategori: kategori, dicetak: dicetak));
+  tambah('xl/worksheets/sheet1.xml', _sheet(baris: baris, total: total, periode: periode, kategori: kategori, dicetak: dicetak, statusTeks: statusTeks));
   tambah('xl/worksheets/_rels/sheet1.xml.rels', _rels([('rId1', 'drawing', '../drawings/drawing1.xml')]));
-  tambah('xl/drawings/drawing1.xml', _gambar());
+  tambah('xl/drawings/drawing1.xml', _gambar(logo));
   tambah('xl/drawings/_rels/drawing1.xml.rels', _rels([('rId1', 'image', '../media/image1.png')]));
   arsip.addFile(ArchiveFile('xl/media/image1.png', logo.length, logo));
 

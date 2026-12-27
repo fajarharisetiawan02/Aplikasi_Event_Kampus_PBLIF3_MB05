@@ -6,12 +6,13 @@ import '../../services/event_service.dart';
 import '../../widgets/event_image.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/event_categories.dart';
+import '../../utils/format_angka.dart';
 import '../../utils/organizer_event_store.dart';
 import '../../widgets/app_input.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/app_dialog.dart';
 
-// Form buat/edit event dalam 3 langkah: Informasi, Tiket, Tinjau.
-// Kalau [event] diisi, form dipakai untuk mengedit event itu.
+// Form 3 langkah. Kalau [event] diisi berarti edit.
 class OrganizerEventFormScreen extends StatefulWidget {
   final OrganizerEvent? event;
 
@@ -46,6 +47,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
   final List<_BarisJenis> _jenis = [];
   final List<_BarisJenis> _jenisDibuang = []; // dibuang di dispose, bukan saat dihapus dari layar
   bool _salahTanggal = false;
+  bool _salahBanner = false;
   bool _salahWaktu = false;
   bool _menyimpan = false;
   bool _mengunggah = false;
@@ -74,8 +76,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
       _tanggal = e.tanggal;
       _waktu = e.waktu;
       _berbayar = !e.gratis;
-      _harga.text = e.gratis ? '' : e.harga.toString();
-      _kuota.text = e.kuota.toString();
+      _harga.text = e.gratis ? '' : ribuan(e.harga);
+      _kuota.text = ribuan(e.kuota);
       _tipe = e.tipe;
       if (e.jenisTiket.isNotEmpty) {
         _pakaiJenis = true;
@@ -114,16 +116,15 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     super.dispose();
   }
 
-  // =========================
-  // AKSI
-  // =========================
-
   Future<void> _pilihTanggal() async {
     final now = DateTime.now();
+    // Tanggal yang sudah lewat tidak bisa dipilih. Event lama tetap bisa dibuka dengan tanggalnya sendiri.
+    final hariIni = DateTime(now.year, now.month, now.day);
+    final lama = _tanggal;
     final hasil = await showDatePicker(
       context: context,
-      initialDate: _tanggal ?? now,
-      firstDate: DateTime(now.year - 1),
+      initialDate: lama ?? hariIni,
+      firstDate: lama != null && lama.isBefore(hariIni) ? lama : hariIni,
       lastDate: DateTime(now.year + 3),
     );
     if (hasil != null) {
@@ -153,8 +154,9 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
       setState(() {
         _salahTanggal = _tanggal == null;
         _salahWaktu = _waktu == null;
+        _salahBanner = _banner == null || _banner!.isEmpty;
       });
-      if (!ok || _tanggal == null || _waktu == null) return;
+      if (!ok || _tanggal == null || _waktu == null || _salahBanner) return;
     } else if (_langkah == 1) {
       if (!_formTiket.currentState!.validate()) return;
     }
@@ -170,10 +172,11 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     }
   }
 
-  // Data harus lengkap sebelum disimpan, karena langsung masuk database.
-  // Kalau ada yang kurang, kembali ke langkah yang bersangkutan.
+  // Cek kelengkapan sebelum disimpan.
   bool _lengkap() {
-    final infoLengkap = _nama.text.trim().length >= 3 &&
+    final infoLengkap = _banner != null &&
+        _banner!.isNotEmpty &&
+        _nama.text.trim().length >= 3 &&
         _kategori != null &&
         _deskripsi.text.trim().isNotEmpty &&
         _lokasi.text.trim().isNotEmpty &&
@@ -185,13 +188,14 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
         _langkah = 0;
         _salahTanggal = _tanggal == null;
         _salahWaktu = _waktu == null;
+        _salahBanner = _banner == null || _banner!.isEmpty;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => _formInfo.currentState?.validate());
       return false;
     }
 
-    final kuota = int.tryParse(_kuota.text.trim()) ?? 0;
-    final harga = int.tryParse(_harga.text.trim()) ?? 0;
+    final kuota = angkaDari(_kuota.text) ?? 0;
+    final harga = angkaDari(_harga.text) ?? 0;
     final minA = int.tryParse(_minAnggota.text.trim()) ?? 0;
     final maxA = int.tryParse(_maxAnggota.text.trim()) ?? 0;
     final timSalah = _tipeAktif == 'tim' && (minA < 1 || maxA < minA);
@@ -211,8 +215,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
         // Contoh awal supaya tidak kosong. Harga dan kuota isian sebelumnya dipakai untuk Reguler.
         _jenis.add(_BarisJenis(
           nama: 'Reguler',
-          harga: _berbayar ? int.tryParse(_harga.text.trim()) : null,
-          kuota: int.tryParse(_kuota.text.trim()),
+          harga: _berbayar ? angkaDari(_harga.text) : null,
+          kuota: angkaDari(_kuota.text),
         ));
         _jenis.add(_BarisJenis(nama: 'VIP'));
       }
@@ -236,8 +240,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     final nama = <String>{};
     for (final j in _jenis) {
       final n = j.nama.text.trim();
-      final harga = int.tryParse(j.harga.text.trim());
-      final kuota = int.tryParse(j.kuota.text.trim());
+      final harga = angkaDari(j.harga.text);
+      final kuota = angkaDari(j.kuota.text);
       if (n.length < 2 || !nama.add(n.toLowerCase())) return false;
       if (harga == null || harga < 0) return false;
       if (kuota == null || kuota < 1 || kuota < j.terjual) return false;
@@ -250,8 +254,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           JenisTiket(
             id: j.id,
             nama: j.nama.text.trim(),
-            harga: int.parse(j.harga.text.trim()),
-            kuota: int.parse(j.kuota.text.trim()),
+            harga: angkaDari(j.harga.text)!,
+            kuota: angkaDari(j.kuota.text)!,
             terjual: j.terjual,
             keterangan: j.keterangan.text.trim(),
           ),
@@ -264,13 +268,13 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     final lama = widget.event;
     final jenis = _pakaiJenisAktif ? _daftarJenis() : <JenisTiket>[];
 
-    // Event dengan jenis tiket: harga = yang termurah, kuota = jumlah semua jenis (server menghitung ulang).
+    // Harga = termurah, kuota = total semua jenis.
     final harga = jenis.isNotEmpty
         ? jenis.map((j) => j.harga).reduce((a, b) => a < b ? a : b)
-        : (_berbayar ? (int.tryParse(_harga.text.trim()) ?? 0) : 0);
+        : (_berbayar ? (angkaDari(_harga.text) ?? 0) : 0);
     final kuota = jenis.isNotEmpty
         ? jenis.fold<int>(0, (jumlah, j) => jumlah + j.kuota)
-        : (int.tryParse(_kuota.text.trim()) ?? 0);
+        : (angkaDari(_kuota.text) ?? 0);
 
     final baru = OrganizerEvent(
       id: lama?.id ?? '',
@@ -309,33 +313,17 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _menyimpan = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e'), behavior: SnackBarBehavior.floating),
-      );
+      tampilPesan(context, '$e');
     }
   }
-
-  // =========================
-  // TAMPILAN
-  // =========================
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: AppColors.textDark),
-          onPressed: _kembali,
-        ),
-        title: Text(
-          _edit ? 'Edit event' : 'Buat event',
-          style: AppText.sectionTitle,
-        ),
+        leading: BackButton(onPressed: _kembali),
+        title: Text(_edit ? 'Edit event' : 'Buat event'),
       ),
       body: Column(
         children: [
@@ -371,7 +359,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                     color: i <= _langkah ? AppColors.primaryBlue : AppColors.infoSoft,
                   ),
                   child: i < _langkah
-                      ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                      ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
                       : Text(
                           '${i + 1}',
                           style: TextStyle(
@@ -463,12 +451,14 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _bannerBox(),
+          if (_salahBanner) _pesanSalah('Banner event wajib diunggah'),
           const SizedBox(height: 16),
           _label('Nama event'),
           TextFormField(
             controller: _nama,
             textCapitalization: TextCapitalization.words,
-            decoration: _dekor('Contoh: Seminar Teknologi 2026'),
+            maxLength: 150,
+            decoration: _dekor('Tulis nama acara', counter: true),
             validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama event wajib diisi' : null,
           ),
           const SizedBox(height: 14),
@@ -497,7 +487,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
             minLines: 3,
             maxLines: 5,
             textCapitalization: TextCapitalization.sentences,
-            decoration: _dekor('Ceritakan acaramu secara singkat'),
+            decoration: _dekor('Ceritakan acara secara singkat'),
           ),
           const SizedBox(height: 14),
           Row(
@@ -543,7 +533,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           TextFormField(
             controller: _lokasi,
             textCapitalization: TextCapitalization.words,
-            decoration: _dekor('Contoh: Aula Polibatam', icon: Icons.location_on_outlined),
+            maxLength: 150,
+            decoration: _dekor('Nama gedung atau tempat acara', icon: Icons.location_on_outlined, counter: true),
             validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama lokasi wajib diisi' : null,
           ),
           const SizedBox(height: 14),
@@ -551,13 +542,15 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           TextFormField(
             controller: _alamat,
             textCapitalization: TextCapitalization.words,
-            decoration: _dekor('Alamat lengkap (opsional)'),
+            maxLength: 255,
+            decoration: _dekor('Alamat lengkap (opsional)', counter: true),
           ),
           const SizedBox(height: 14),
           _label('Narahubung'),
           TextFormField(
             controller: _narahubung,
             textCapitalization: TextCapitalization.words,
+            maxLength: 100,
             decoration: _dekor('Nama narahubung (opsional)', icon: Icons.person_outline_rounded),
             validator: (v) => (v ?? '').trim().isEmpty && _telepon.text.trim().isNotEmpty
                 ? 'Nama narahubung wajib diisi'
@@ -567,7 +560,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           TextFormField(
             controller: _telepon,
             keyboardType: TextInputType.phone,
-            decoration: _dekor('Nomor WhatsApp, contoh: 081234567890', icon: Icons.phone_outlined),
+            maxLength: 20,
+            decoration: _dekor('Nomor WhatsApp aktif', icon: Icons.phone_outlined),
             validator: (v) {
               final nomor = (v ?? '').trim();
               if (nomor.isEmpty) {
@@ -604,12 +598,15 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
 
       setState(() => _mengunggah = true);
       final url = await EventService.uploadBanner(await file.readAsBytes(), file.name);
-      if (mounted) setState(() => _banner = url);
+      if (mounted) {
+        setState(() {
+          _banner = url;
+          _salahBanner = false;
+        });
+      }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e'), behavior: SnackBarBehavior.floating),
-      );
+      tampilPesan(context, '$e');
     } finally {
       if (mounted) setState(() => _mengunggah = false);
     }
@@ -627,7 +624,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.35)),
+          border: Border.all(color: _salahBanner ? AppColors.danger : AppColors.primaryBlue.withValues(alpha: 0.35)),
         ),
         child: _mengunggah
             ? const Center(child: CircularProgressIndicator())
@@ -782,9 +779,10 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
             TextFormField(
               controller: _harga,
               keyboardType: TextInputType.number,
-              decoration: _dekor('Contoh: 50000').copyWith(prefixText: 'Rp '),
+              inputFormatters: const [FormatRibuan()],
+              decoration: _dekor('Masukkan harga tiket').copyWith(prefixText: 'Rp '),
               validator: (v) {
-                final n = int.tryParse((v ?? '').trim());
+                final n = angkaDari(v);
                 if (n == null || n <= 0) return 'Isi harga lebih dari 0';
                 return null;
               },
@@ -816,10 +814,11 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           TextFormField(
             controller: _kuota,
             keyboardType: TextInputType.number,
-            decoration: _dekor(_tipeAktif == 'tim' ? 'Contoh: 16' : 'Contoh: 100')
+            inputFormatters: const [FormatRibuan()],
+            decoration: _dekor(_tipeAktif == 'tim' ? 'Jumlah tim' : 'Jumlah peserta')
                 .copyWith(suffixText: _tipeAktif == 'tim' ? 'tim' : 'tiket'),
             validator: (v) {
-              final n = int.tryParse((v ?? '').trim());
+              final n = angkaDari(v);
               if (n == null || n <= 0) return 'Isi kuota lebih dari 0';
               return null;
             },
@@ -927,7 +926,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.divider),
       ),
       child: Column(
@@ -956,7 +955,8 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           TextFormField(
             controller: j.nama,
             textCapitalization: TextCapitalization.words,
-            decoration: _dekor('Nama jenis, contoh: VIP'),
+            maxLength: 40,
+            decoration: _dekor('Nama jenis tiket'),
             validator: (v) {
               final n = (v ?? '').trim();
               if (n.length < 2) return 'Isi nama jenis tiket';
@@ -972,9 +972,10 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                 child: TextFormField(
                   controller: j.harga,
                   keyboardType: TextInputType.number,
+                  inputFormatters: const [FormatRibuan()],
                   decoration: _dekor('Harga').copyWith(prefixText: 'Rp '),
                   validator: (v) {
-                    final n = int.tryParse((v ?? '').trim());
+                    final n = angkaDari(v);
                     return n == null || n < 0 ? 'Isi harga (0 = gratis)' : null;
                   },
                 ),
@@ -984,9 +985,10 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
                 child: TextFormField(
                   controller: j.kuota,
                   keyboardType: TextInputType.number,
+                  inputFormatters: const [FormatRibuan()],
                   decoration: _dekor('Kuota').copyWith(suffixText: 'tiket'),
                   validator: (v) {
-                    final n = int.tryParse((v ?? '').trim());
+                    final n = angkaDari(v);
                     if (n == null || n < 1) return 'Isi kuota';
                     if (n < j.terjual) return 'Minimal ${j.terjual}';
                     return null;
@@ -999,7 +1001,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
           TextFormField(
             controller: j.keterangan,
             maxLength: 150,
-            decoration: _dekor('Keterangan (opsional), contoh: area depan panggung'),
+            decoration: _dekor('Keterangan (opsional)', counter: true),
           ),
         ],
       ),
@@ -1074,7 +1076,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
   // ---- Langkah 3: tinjau ----
 
   Widget _langkahTinjau() {
-    final harga = _berbayar ? int.tryParse(_harga.text.trim()) ?? 0 : 0;
+    final harga = _berbayar ? angkaDari(_harga.text) ?? 0 : 0;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1110,7 +1112,7 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
               _baris(
                 Icons.sell_outlined,
                 j.nama.text.trim().isEmpty ? 'Jenis tiket' : j.nama.text.trim(),
-                '${(int.tryParse(j.harga.text.trim()) ?? 0) == 0 ? 'Gratis' : formatRupiah(int.tryParse(j.harga.text.trim()) ?? 0)}, kuota ${j.kuota.text.trim()}',
+                '${(angkaDari(j.harga.text) ?? 0) == 0 ? 'Gratis' : formatRupiah(angkaDari(j.harga.text) ?? 0)}, kuota ${j.kuota.text.trim()}',
               )
           else ...[
             _baris(Icons.confirmation_num_outlined, _tipeAktif == 'tim' ? 'Biaya per tim' : (_tipeAktif == 'daftar' ? 'Biaya' : 'Harga'), harga == 0 ? 'Gratis' : formatRupiah(harga)),
@@ -1153,8 +1155,6 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     );
   }
 
-  // ---- umum ----
-
   Widget _label(String teks) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6, left: 2),
@@ -1165,8 +1165,9 @@ class _OrganizerEventFormScreenState extends State<OrganizerEventFormScreen> {
     );
   }
 
-  InputDecoration _dekor(String hint, {IconData? icon}) {
-    return appInput(hint: hint, icon: icon);
+  // [counter] menampilkan hitungan karakter (untuk isian yang bisa panjang); selain itu disembunyikan.
+  InputDecoration _dekor(String hint, {IconData? icon, bool counter = false}) {
+    return appInput(hint: hint, icon: icon, sembunyikanCounter: !counter);
   }
 }
 
@@ -1187,8 +1188,8 @@ class _BarisJenis {
     int? kuota,
     String keterangan = '',
   })  : nama = TextEditingController(text: nama),
-        harga = TextEditingController(text: harga?.toString() ?? ''),
-        kuota = TextEditingController(text: kuota?.toString() ?? ''),
+        harga = TextEditingController(text: harga == null ? '' : ribuan(harga)),
+        kuota = TextEditingController(text: kuota == null ? '' : ribuan(kuota)),
         keterangan = TextEditingController(text: keterangan);
 
   void dispose() {

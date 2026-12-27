@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
@@ -11,6 +13,7 @@ import '../organizer/organizer_main_screen.dart';
 import 'ajukan_penyelenggara_screen.dart';
 import '../../utils/app_text.dart';
 import '../../widgets/pilih_tema.dart';
+import '../../widgets/app_dialog.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -22,10 +25,36 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   UserModel? _user = AuthService.currentUser;
 
+  // Status pengajuan penyelenggara dimuat ulang diam-diam; kalau disetujui, akun langsung berpindah mode.
+  static const _jedaSegar = Duration(seconds: 20);
+  Timer? _segarOtomatis;
+  bool _sedangSegar = false;
+
   @override
   void initState() {
     super.initState();
     _refresh();
+    _segarOtomatis = Timer.periodic(_jedaSegar, (_) => _segarkanDiam());
+  }
+
+  @override
+  void dispose() {
+    _segarOtomatis?.cancel();
+    super.dispose();
+  }
+
+  // Hanya saat layar ini sedang tampil.
+  Future<void> _segarkanDiam() async {
+    if (_sedangSegar || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _sedangSegar = true;
+    try {
+      await _refresh();
+    } catch (_) {
+      // Diabaikan, dicoba lagi nanti.
+    } finally {
+      _sedangSegar = false;
+    }
   }
 
   Future<void> _refresh() async {
@@ -42,7 +71,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         );
       }
     } on AuthException {
-      // pakai data terakhir yang tersimpan
+      // Diabaikan.
     }
   }
 
@@ -72,6 +101,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _logout() async {
+    final yakin = await tampilKonfirmasi(
+      context,
+      judul: 'Keluar dari akun?',
+      isi: 'Anda perlu masuk lagi untuk memakai akun.',
+      ikon: Icons.logout_rounded,
+      warna: AppColors.danger,
+      labelYa: 'Keluar',
+    );
+    if (yakin != true) return;
+
     await AuthService.logout();
     if (mounted) _toLogin();
   }
@@ -85,14 +124,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Hapus Akun'),
+        builder: (context, setDialogState) => DialogKartu(
+          ikon: Icons.delete_forever_outlined,
+          warna: AppColors.danger,
+          title: const Text('Hapus akun?'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Akun dan seluruh datamu akan dihapus permanen. Masukkan password untuk melanjutkan.'),
+              const Text('Akun dan seluruh data Anda akan dihapus permanen. Masukkan password untuk melanjutkan.'),
               const SizedBox(height: 16),
               TextField(
                 controller: passwordController,
@@ -100,18 +140,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 decoration: InputDecoration(
                   labelText: 'Password',
                   errorText: error,
+                  errorMaxLines: 3,
                 ),
               ),
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: loading ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Batal'),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-              onPressed: loading
+            tombolBatal(loading ? null : () => Navigator.pop(dialogContext)),
+            tombolUtama(
+              loading
                   ? null
                   : () async {
                       setDialogState(() {
@@ -129,7 +166,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         });
                       }
                     },
-              child: const Text('Hapus'),
+              'Hapus',
+              warna: AppColors.danger,
             ),
           ],
         ),
@@ -185,10 +223,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             _divider(),
             _menuTile(
-              icon: Icons.logout_rounded,
-              title: 'Keluar',
-              showArrow: false,
-              onTap: _logout,
+              icon: Icons.delete_outline_rounded,
+              title: 'Hapus Akun',
+              color: AppColors.danger,
+              onTap: _deleteAccount,
             ),
           ]),
           const SizedBox(height: 22),
@@ -213,22 +251,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ]),
           const SizedBox(height: 22),
-          _card([
-            _menuTile(
-              icon: Icons.delete_outline_rounded,
-              title: 'Hapus Akun',
-              color: AppColors.danger,
-              onTap: _deleteAccount,
+          OutlinedButton.icon(
+            onPressed: _logout,
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Keluar'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.danger,
+              backgroundColor: AppColors.surface,
+              side: BorderSide(color: AppColors.danger.withValues(alpha: 0.35)),
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             ),
-          ]),
+          ),
         ],
       ),
     );
   }
-
-  // =========================
-  // BAGIAN ATAS
-  // =========================
 
   Widget _topBar() {
     return Text(
@@ -293,12 +331,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _bukaForm() async {
+    // Kalau pernah ditolak atau dicabut, form menampilkan alasan admin secara lengkap.
+    final lama = _user?.pengajuan;
+    final ulang = lama != null && lama.bisaMengajukanLagi;
     final pesan = await Navigator.push<String>(
       context,
-      MaterialPageRoute(builder: (_) => const AjukanPenyelenggaraScreen()),
+      MaterialPageRoute(
+        builder: (_) => AjukanPenyelenggaraScreen(
+          alasan: ulang ? lama.alasan : null,
+          dicabut: ulang && lama.status == 'dicabut',
+        ),
+      ),
     );
     if (pesan == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
+    tampilPesan(context, pesan);
     _refresh();
   }
 
@@ -308,13 +354,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     String judul;
     String isi;
+    String? alasanAdmin; // alasan ditolak/dicabut, cukup dua baris di sini
     Color warna = AppColors.primaryBlue;
     VoidCallback? onTap;
     Widget? lencana;
 
     if (isOrganizer) {
       judul = 'Mode penyelenggara';
-      isi = 'Kelola event yang kamu buat';
+      isi = 'Kelola event yang Anda buat';
       onTap = () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const OrganizerMainScreen()),
@@ -328,12 +375,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final dicabut = pengajuan.status == 'dicabut';
       judul = dicabut ? 'Peran penyelenggara dicabut' : 'Pengajuan ditolak';
       final alasan = (pengajuan.alasan ?? '').trim();
-      isi = alasan.isEmpty ? 'Ketuk untuk mengajukan lagi' : '$alasan\nKetuk untuk mengajukan lagi';
+      alasanAdmin = alasan.isEmpty ? null : 'Alasan: $alasan';
+      isi = 'Ketuk untuk mengajukan lagi';
       warna = AppColors.dangerDark;
       onTap = _bukaForm;
     } else {
       judul = 'Jadi penyelenggara';
-      isi = 'Ajukan akunmu untuk membuat event';
+      isi = 'Ajukan akun Anda untuk membuat event';
       onTap = _bukaForm;
     }
 
@@ -351,6 +399,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   Text(judul, style: AppText.subtitle),
                   const SizedBox(height: 2),
+                  if (alasanAdmin != null)
+                    Text(
+                      alasanAdmin,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: AppColors.textHint, height: 1.4),
+                    ),
                   Text(isi, style: TextStyle(fontSize: 11, color: AppColors.textHint, height: 1.4)),
                 ],
               ),
@@ -370,10 +425,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Text(teks, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: warnaTeks)),
     );
   }
-
-  // =========================
-  // KOMPONEN
-  // =========================
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(

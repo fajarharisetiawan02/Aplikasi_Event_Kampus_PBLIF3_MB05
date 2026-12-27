@@ -5,9 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Event;
 use App\Models\Kategori;
 use App\Models\Notifikasi;
+use App\Services\EmailKeputusan;
 use App\Models\Registration;
 use App\Models\User;
 use App\Services\PayKitaService;
+use App\Services\SaldoPenyelenggara;
+use App\Support\KecilkanBanner;
+use App\Support\Waktu;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -20,6 +25,8 @@ class EventController extends Controller
     // READ: daftar event yang tayang (semua pengguna)
     public function index(Request $request): JsonResponse
     {
+        app(RegistrationController::class)->bereskanKedaluwarsa();
+
         $query = Event::with('organizer')->where('status', 'published')->orderBy('tanggal');
 
         if ($request->filled('kategori')) {
@@ -41,6 +48,9 @@ class EventController extends Controller
         if ($event->status !== 'published') {
             return response()->json(['message' => 'Event tidak ditemukan.'], 404);
         }
+
+        app(RegistrationController::class)->bereskanKedaluwarsa($event->id);
+        $event->refresh();
 
         return response()->json(['data' => $event->load('organizer')->toApiArray()]);
     }
@@ -79,6 +89,7 @@ class EventController extends Controller
         }
 
         $data = $this->validated($request);
+        $this->tolakTanggalLewat($user, $data['tanggal']);
         $data['status'] = $this->statusBaru($user, null, $data['status'] ?? null);
         $jenis = $this->ambilJenis($data);
 
@@ -112,6 +123,7 @@ class EventController extends Controller
         }
 
         $data = $this->validated($request);
+        $this->tolakTanggalLewat($request->user(), $data['tanggal'], $event);
         $statusLama = $event->status;
         $data['status'] = $this->statusBaru($request->user(), $event, $data['status'] ?? null);
 
@@ -120,12 +132,28 @@ class EventController extends Controller
             $data['alasan_penolakan'] = null;
         }
 
+        if ($data['status'] === 'cancelled' && $statusLama !== 'cancelled') {
+            $this->tolakBatalJikaDanaSudahDitarik($event);
+        }
+
         $jenis = $this->ambilJenis($data);
 
         // Event yang sudah punya jenis tiket: harga dan kuota dihitung dari jenisnya, bukan dari kiriman biasa.
         if ($jenis === null && $event->jenisTiket->isNotEmpty()) {
             unset($data['harga'], $data['kuota']);
         }
+
+        // Kuota event tanpa jenis tiket tidak boleh diturunkan di bawah jumlah pendaftar.
+        // (Event dengan jenis tiket dijaga per jenis di sinkronJenis.)
+        if (empty($jenis) && isset($data['kuota'])
+            && (int) $data['kuota'] !== (int) $event->kuota
+            && (int) $data['kuota'] < (int) $event->kuota_terjual) {
+            throw ValidationException::withMessages([
+                'kuota' => "Kuota tidak boleh di bawah jumlah yang sudah terdaftar ({$event->kuota_terjual}).",
+            ]);
+        }
+
+        $jadwalLama = $this->jadwalDanLokasi($event);
 
         DB::transaction(function () use ($event, $data, $jenis) {
             $event->forceFill($data)->save();
@@ -145,6 +173,10 @@ class EventController extends Controller
             }
         }
 
+        if ($this->jadwalDanLokasi($event) !== $jadwalLama) {
+            $this->kabariPesertaJadwalBerubah($event, $jadwalLama['tanggal']);
+        }
+
         return response()->json([
             'message' => 'Event berhasil diperbarui.',
             'data' => $event->refresh()->load('organizer')->toApiArray(),
@@ -158,7 +190,35 @@ class EventController extends Controller
             return $this->forbidden();
         }
 
-        $event->delete();
+        // Menghapus event ikut menghapus pendaftaran, tiket, dan refundnya. Kalau sudah ada datanya,
+        // event hanya boleh dibatalkan.
+        $adaPeserta = Registration::where('event_id', $event->id)
+            ->where(fn ($q) => $q->whereIn('status', Registration::AKTIF)->orWhereHas('refund'))
+            ->exists();
+
+        if ($adaPeserta) {
+            // Membatalkan event hanya bisa dilakukan admin.
+            $saran = $request->user()->is_admin
+                ? 'Batalkan event jika tidak jadi diadakan.'
+                : 'Hubungi admin untuk membatalkan event.';
+
+            return response()->json([
+                'message' => "Event sudah memiliki peserta, tidak bisa dihapus. {$saran}",
+            ], 422);
+        }
+
+        // Baris panitia ikut terhapus bersama event, tapi akun loginnya tidak. Hapus juga akunnya supaya
+        // tidak tertinggal akun panitia tanpa event yang masih menghuni email.
+        DB::transaction(function () use ($event) {
+            $akunPanitia = User::whereIn('id', $event->panitia()->pluck('user_id'))->get();
+
+            foreach ($akunPanitia as $akun) {
+                $akun->tokens()->delete();
+                $akun->delete();
+            }
+
+            $event->delete();
+        });
 
         return response()->json(['message' => 'Event berhasil dihapus.']);
     }
@@ -178,7 +238,7 @@ class EventController extends Controller
             'banner.max' => 'Ukuran gambar maksimal 2 MB.',
         ]);
 
-        $path = $request->file('banner')->store('banners', 'public');
+        $path = KecilkanBanner::simpan($request->file('banner'));
 
         return response()->json([
             'message' => 'Banner berhasil diunggah.',
@@ -201,6 +261,7 @@ class EventController extends Controller
 
         Notifikasi::kirim($event->organizer_id, 'event_disetujui', 'Event disetujui',
             "\"{$event->judul}\" sudah tayang dan bisa didaftar mahasiswa.", ['event_id' => $event->id]);
+        EmailKeputusan::eventDisetujui($event);
 
         return response()->json([
             'message' => 'Event disetujui dan sudah tampil ke mahasiswa.',
@@ -227,6 +288,7 @@ class EventController extends Controller
 
         Notifikasi::kirim($event->organizer_id, 'event_ditolak', 'Event ditolak',
             "\"{$event->judul}\" ditolak. Alasan: {$data['alasan']}", ['event_id' => $event->id]);
+        EmailKeputusan::eventDitolak($event, $data['alasan']);
 
         return response()->json([
             'message' => 'Event ditolak.',
@@ -236,7 +298,7 @@ class EventController extends Controller
 
     // ADMIN: batalkan event yang sudah terbit, alasan wajib diisi.
     // Event hilang dari daftar mahasiswa dan tidak bisa didaftar lagi. Pesanan yang belum dibayar
-    // ikut dibatalkan. Tiket yang sudah dibayar tidak diubah; pengembalian dana diurus penyelenggara.
+    // ikut dibatalkan. Tiket yang sudah dibayar tidak diubah; tiket QRIS bisa diajukan refund oleh peserta.
     public function cancel(Request $request, Event $event): JsonResponse
     {
         if (! $request->user()->is_admin) {
@@ -250,6 +312,8 @@ class EventController extends Controller
         if ($event->status !== 'published') {
             return response()->json(['message' => 'Hanya event yang sudah terbit yang bisa dibatalkan.'], 422);
         }
+
+        $this->tolakBatalJikaDanaSudahDitarik($event);
 
         $menunggu = Registration::where('event_id', $event->id)->where('status', 'menunggu_pembayaran')->get();
 
@@ -301,6 +365,86 @@ class EventController extends Controller
     }
 
     // Penyelenggara membatalkan event sendiri: peserta yang masih punya tiket aktif diberi tahu.
+    // Penyelenggara tidak boleh mengisi tanggal yang sudah lewat, karena saldo penjualan bisa ditarik
+    // begitu tanggal event lewat. Tanggal lama yang tidak diubah tetap diterima.
+    private function tolakTanggalLewat(User $user, string $tanggal, ?Event $event = null): void
+    {
+        $baru = Carbon::parse($tanggal)->toDateString();
+
+        if ($user->is_admin || $baru === $event?->tanggal?->toDateString()) {
+            return;
+        }
+
+        if ($baru < Waktu::hariIni()->toDateString()) {
+            throw ValidationException::withMessages(['tanggal' => 'Tanggal event tidak boleh sudah lewat.']);
+        }
+    }
+
+    // Event selesai yang hasil penjualannya sudah ditarik (atau sedang diajukan) tidak boleh dibatalkan,
+    // karena peserta masih bisa meminta refund dan uangnya akan keluar dua kali.
+    private function tolakBatalJikaDanaSudahDitarik(Event $event): void
+    {
+        if ($event->status !== 'published' || ! $event->tanggal?->lt(Waktu::hariIni())) {
+            return;
+        }
+
+        $penjualan = (int) Registration::where('event_id', $event->id)
+            ->whereIn('status', ['lunas', 'hadir'])
+            ->where('metode', 'qris')
+            ->sum('total_harga');
+
+        if ($penjualan === 0 || ! $event->organizer) {
+            return;
+        }
+
+        $saldo = SaldoPenyelenggara::untuk($event->organizer);
+        $bersihEvent = $penjualan - (int) round($penjualan * $saldo['biaya_persen'] / 100);
+
+        if ($saldo['pendapatan_bersih'] - $bersihEvent < $saldo['dalam_proses'] + $saldo['sudah_dicairkan']) {
+            throw ValidationException::withMessages([
+                'status' => 'Event tidak bisa dibatalkan karena dana penjualannya sudah ditarik atau sedang diproses.',
+            ]);
+        }
+    }
+
+    // Hal yang menentukan kapan dan ke mana peserta harus datang.
+    private function jadwalDanLokasi(Event $event): array
+    {
+        return [
+            'tanggal' => $event->tanggal?->format('Y-m-d'),
+            'waktu' => trim((string) $event->waktu),
+            'lokasi' => trim((string) $event->lokasi),
+            'alamat' => trim((string) $event->alamat),
+        ];
+    }
+
+    // Peserta yang belum hadir diberi tahu kalau jadwal atau lokasi berubah. Event draf, event yang
+    // dibatalkan, dan event lama yang sudah lewat tidak perlu dikabari.
+    private function kabariPesertaJadwalBerubah(Event $event, ?string $tanggalLama): void
+    {
+        $event->refresh();
+        $hariIni = Waktu::hariIni()->toDateString();
+
+        if (in_array($event->status, ['draft', 'cancelled'], true)
+            || max((string) $tanggalLama, (string) $event->tanggal?->format('Y-m-d')) < $hariIni) {
+            return;
+        }
+
+        $peserta = Registration::where('event_id', $event->id)
+            ->whereIn('status', ['menunggu_pembayaran', 'lunas'])
+            ->get()
+            ->unique('user_id');
+
+        $pesan = "Jadwal atau lokasi \"{$event->judul}\" berubah: " . Waktu::jadwal($event) . ", di {$event->lokasi}.";
+
+        foreach ($peserta as $reg) {
+            Notifikasi::kirim($reg->user_id, 'jadwal_berubah', 'Jadwal event berubah', $pesan,
+                ['event_id' => $event->id, 'registration_id' => $reg->id]);
+        }
+
+        EmailKeputusan::jadwalBerubah($event, $peserta->pluck('user_id'));
+    }
+
     private function kabariPesertaEventBatal(Event $event, ?string $alasan): void
     {
         $ids = Registration::where('event_id', $event->id)
@@ -313,11 +457,13 @@ class EventController extends Controller
     private function kabariPeserta($userIds, Event $event, ?string $alasan): void
     {
         $pesan = "\"{$event->judul}\" dibatalkan." . ($alasan ? " Alasan: {$alasan}" : '')
-            . ' Hubungi penyelenggara untuk pengembalian dana jika sudah membayar.';
+            . ' Jika Anda sudah membayar, ajukan refund dari halaman tiket.';
 
         foreach ($userIds->unique() as $id) {
             Notifikasi::kirim($id, 'event_dibatalkan', 'Event dibatalkan', $pesan, ['event_id' => $event->id]);
         }
+
+        EmailKeputusan::eventDibatalkan($event, $userIds, $alasan);
     }
 
     private function statusBaru(User $user, ?Event $event, ?string $diminta): string
@@ -349,7 +495,7 @@ class EventController extends Controller
                     $gagal('Kategori tidak tersedia.');
                 }
             }],
-            'banner_url' => ['nullable', 'string', 'max:500'],
+            'banner_url' => ['required', 'string', 'max:500'],
             'tanggal' => ['required', 'date'],
             'waktu' => ['nullable', 'string', 'max:50'],
             'lokasi' => ['required', 'string', 'max:150'],
@@ -370,6 +516,7 @@ class EventController extends Controller
             'jenis_tiket.*.kuota' => ['required', 'integer', 'min:1', 'max:100000'],
             'jenis_tiket.*.keterangan' => ['nullable', 'string', 'max:150'],
         ], [
+            'banner_url.required' => 'Banner event wajib diunggah.',
             'jenis_tiket.max' => 'Jenis tiket maksimal 6 per event.',
             'jenis_tiket.*.nama.required' => 'Nama jenis tiket tidak boleh kosong.',
             'jenis_tiket.*.nama.distinct' => 'Nama jenis tiket tidak boleh sama.',
@@ -502,6 +649,6 @@ class EventController extends Controller
 
     private function forbidden(): JsonResponse
     {
-        return response()->json(['message' => 'Kamu tidak punya akses untuk mengelola event.'], 403);
+        return response()->json(['message' => 'Anda tidak punya akses untuk mengelola event.'], 403);
     }
 }

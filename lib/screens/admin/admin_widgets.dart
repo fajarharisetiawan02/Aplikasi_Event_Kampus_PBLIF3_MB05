@@ -6,25 +6,30 @@ import '../../utils/tema_controller.dart';
 import '../../widgets/app_input.dart';
 import '../../utils/app_text.dart';
 
-// Komponen kecil yang dipakai bersama oleh halaman admin.
-
 Color get adminGaris => AppColors.divider;
 Color get adminAbu => AppColors.textMuted;
 
-// Warna penanda yang aktif (tombol halaman, chip terpilih): navy di mode terang, biru utama di mode gelap.
-Color get adminAksen => AppPalette.aktif == AppPalette.gelap ? AppColors.primaryBlue : adminNavy;
+// Warna penanda yang aktif (tombol halaman, chip terpilih, tombol Simpan): sama dengan aplikasi mobile.
+Color get adminAksen => AppColors.primaryBlue;
 
 // Garis tepi kotak bahaya: merah muda di mode terang, merah tua di mode gelap.
 Color get adminGarisMerah =>
     AppPalette.aktif == AppPalette.gelap ? const Color(0xFF7F1D1D) : const Color(0xFFFCA5A5);
 
-// Dekorasi kartu: warna permukaan tema, sudut 16, bingkai tipis.
 BoxDecoration adminKartuDekor() {
   return BoxDecoration(
     color: AppColors.surface,
     borderRadius: BorderRadius.circular(16),
     border: Border.all(color: adminGaris),
   );
+}
+
+// Event dianggap selesai mulai hari setelah tanggalnya. Menerima teks yyyy-MM-dd atau DateTime.
+bool adminEventSudahLewat(Object? tanggal) {
+  final t = tanggal is DateTime ? tanggal : DateTime.tryParse('$tanggal');
+  if (t == null) return false;
+  final n = DateTime.now();
+  return t.isBefore(DateTime(n.year, n.month, n.day));
 }
 
 // Lebar konten di bawah ini dianggap sempit: tabel berubah menjadi kartu.
@@ -110,7 +115,7 @@ class AdminBadge extends StatelessWidget {
       child: Text(
         teks,
         maxLines: 1,
-        softWrap: false, // badge tidak boleh turun baris
+        softWrap: false,
         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: warna),
       ),
     );
@@ -122,7 +127,7 @@ class AdminStatCard extends StatelessWidget {
   final Color warna;
   final String label;
   final String nilai;
-  final String? ket; // keterangan kecil di bawah label
+  final String? ket;
 
   const AdminStatCard({
     super.key,
@@ -147,7 +152,7 @@ class AdminStatCard extends StatelessWidget {
               color: warna.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Icon(ikon, size: 21, color: warna),
+            child: Icon(ikon, size: 20, color: warna),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -164,6 +169,78 @@ class AdminStatCard extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(ket!, style: TextStyle(fontSize: 11, color: AppColors.textHint)),
                   ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Kartu angka di HP, susunannya sama dengan Beranda.
+class AdminKartuAngkaHp extends StatelessWidget {
+  final IconData ikon;
+  final Color warna;
+  final String label;
+  final String nilai;
+  final String? keterangan;
+
+  const AdminKartuAngkaHp({
+    super.key,
+    required this.ikon,
+    required this.warna,
+    required this.label,
+    required this.nilai,
+    this.keterangan,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AdminPanel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(height: 3, color: warna),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.caption),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: warna.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(ikon, size: 17, color: warna),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    nilai,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textDark),
+                  ),
+                ),
+                if (keterangan != null) ...[
+                  const SizedBox(height: 2),
+                  Text(keterangan!, style: AppText.tiny),
+                ],
               ],
             ),
           ),
@@ -257,8 +334,7 @@ class AdminKolom {
   const AdminKolom(this.label, this.flex, {this.kanan = false});
 }
 
-// Layar lebar: judul kolom tipis, tiap baris berupa kartu sendiri.
-// Layar sempit: daftar kartu.
+// Di layar sempit jadi daftar kartu.
 class AdminTable extends StatelessWidget {
   final List<AdminKolom> kolom;
   final List<List<Widget>> baris;
@@ -339,7 +415,6 @@ class AdminTable extends StatelessWidget {
   }
 }
 
-// Kartu untuk tampilan sempit.
 class AdminKartu extends StatelessWidget {
   final List<Widget> children;
 
@@ -455,9 +530,7 @@ class AdminSegeraHadir extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Komponen tampilan web baru (kerangka, daftar status, tabel).
-// ---------------------------------------------------------------------------
+// Komponen tabel dan daftar status.
 
 const Color adminNavy = Color(0xFF0F3865);
 Color get adminLatar => AppColors.surfaceMuted;
@@ -489,7 +562,7 @@ class AdminPanel extends StatelessWidget {
 class AdminStatusItem {
   final String label;
   final int jumlah;
-  final bool sorot; // true untuk status yang perlu ditinjau (oranye)
+  final bool sorot;
 
   const AdminStatusItem(this.label, this.jumlah, {this.sorot = false});
 }
@@ -529,10 +602,7 @@ class AdminDaftarStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (horizontal) {
-      return Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
+      final chip = <Widget>[
           for (var i = 0; i < item.length; i++)
             InkWell(
               borderRadius: BorderRadius.circular(20),
@@ -554,7 +624,26 @@ class AdminDaftarStatus extends StatelessWidget {
                 ),
               ),
             ),
-        ],
+      ];
+
+      // Di HP chip dibuat satu baris yang bisa digeser, supaya tidak pecah jadi beberapa baris tak rata.
+      return LayoutBuilder(
+        builder: (context, c) {
+          if (c.maxWidth < 560) {
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < chip.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    chip[i],
+                  ],
+                ],
+              ),
+            );
+          }
+          return Wrap(spacing: 8, runSpacing: 8, children: chip);
+        },
       );
     }
 
@@ -575,7 +664,6 @@ class AdminDaftarStatus extends StatelessWidget {
                       color: i == terpilih ? AppColors.primaryBlue : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    // Garis biru di kiri mengikuti lengkung sudut: kotak dalam digeser 3 px.
                     child: Container(
                       margin: EdgeInsets.only(left: i == terpilih ? 3 : 0),
                       decoration: BoxDecoration(
@@ -652,8 +740,7 @@ class AdminDuaKolom extends StatelessWidget {
   }
 }
 
-// Halaman dua kolom: di layar lebar panel status (rail) tetap diam di kiri, dan di kanan hanya
-// baris tabel yang tergulir (pencarian, judul kolom, dan pagination tetap). Di layar sempit semuanya satu kolom yang tergulir.
+// Di layar lebar hanya baris tabel yang scroll.
 class AdminHalamanDuaKolom extends StatelessWidget {
   final List<Widget> atas;
   final Widget Function(bool horizontal) rail;
@@ -673,7 +760,7 @@ class AdminHalamanDuaKolom extends StatelessWidget {
               children: [
                 SizedBox(width: 236, child: SingleChildScrollView(child: rail(false))),
                 const SizedBox(width: 16),
-                // Pencarian, judul kolom, dan pagination tetap diam; hanya baris tabel yang tergulir.
+                // Hanya baris tabel yang scroll.
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -692,8 +779,7 @@ class AdminHalamanDuaKolom extends StatelessWidget {
   }
 }
 
-// Baris pencarian di atas tabel. Hasil langsung disaring saat mengetik.
-// `filter` = pilihan tambahan di sebelah pencarian, `kanan` = isi di ujung kanan.
+// Pencarian dan filter di atas tabel.
 class AdminBarisCari extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
@@ -719,7 +805,7 @@ class AdminBarisCari extends StatelessWidget {
       height: 40,
       child: ElevatedButton.icon(
         onPressed: onCari,
-        icon: const Icon(Icons.filter_alt_rounded, size: 15),
+        icon: const Icon(Icons.filter_alt_rounded, size: 16),
         label: const Text('Filter', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryBlue,
@@ -750,9 +836,21 @@ class AdminBarisCari extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      // Lebar bisa nol saat pindah halaman.
+      if (c.maxWidth.isFinite && c.maxWidth < 120) return const SizedBox.shrink();
+
+      // Kolom cari maksimal 300.
+      final lebarCari = c.maxWidth.isFinite ? (c.maxWidth - 40).clamp(160.0, 300.0).toDouble() : 300.0;
+      final hp = c.maxWidth.isFinite && c.maxWidth < 560;
+      return _isi(hp ? c.maxWidth - 40 : lebarCari, hp: hp);
+    });
+  }
+
+  Widget _isi(double lebarCari, {bool hp = false}) {
     // Gaya isian sama dengan form di aplikasi mobile (appInput).
     final cari = SizedBox(
-      width: 300,
+      width: lebarCari,
       height: 40,
       child: TextField(
         controller: controller,
@@ -775,6 +873,36 @@ class AdminBarisCari extends StatelessWidget {
         ),
       ),
     );
+
+    // Susunan di HP.
+    if (hp) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: adminGaris))),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            cari,
+            if (filter.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(spacing: 12, runSpacing: 10, children: filter),
+            ],
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: _tombolFilter()),
+                const SizedBox(width: 10),
+                Expanded(child: _tombolReset()),
+              ],
+            ),
+            if (kanan != null) ...[
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerRight, child: kanan!),
+            ],
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
@@ -815,7 +943,6 @@ class AdminBaris {
   const AdminBaris({required this.sel, this.sorot = false, this.onTap});
 }
 
-// Teks "Menampilkan 1 - 4 dari 6 data event" (angka tebal, total biru).
 class AdminInfoJumlah extends StatelessWidget {
   final int mulai;
   final int sampai;
@@ -872,7 +999,7 @@ class AdminPaging extends StatelessWidget {
   Widget _kotak(String teks, {bool aktif = false, VoidCallback? onTap}) {
     final mati = onTap == null && !aktif;
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minWidth: 28),
@@ -898,7 +1025,6 @@ class AdminPaging extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // tampilkan paling banyak 5 nomor di sekitar halaman aktif
     var awal = halaman - 2;
     if (awal < 0) awal = 0;
     var akhir = awal + 4;
@@ -938,30 +1064,345 @@ DateTime adminParseTanggal(String s) {
 // Format tanggal pendek yang sama di semua halaman: "20 Okt 2026".
 String adminTanggalPendek(DateTime d) => '${d.day} ${_bulanNama[d.month - 1]} ${d.year}';
 
-// Pesan singkat di bawah layar setelah sebuah aksi (berhasil atau gagal).
-void adminPesan(BuildContext context, String teks, {bool galat = false}) {
-  final lebar = MediaQuery.sizeOf(context).width;
-  final pesan = ScaffoldMessenger.of(context);
-  pesan.hideCurrentSnackBar();
-  pesan.showSnackBar(
-    SnackBar(
-      behavior: SnackBarBehavior.floating,
-      width: lebar >= 480 ? 420 : null,
-      backgroundColor: galat ? adminMerah : adminAksen,
-      duration: const Duration(seconds: 3),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      content: Row(
-        children: [
-          Icon(
-            galat ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-            size: 19,
-            color: Colors.white,
+// Toast kanan atas, hilang setelah 4 detik.
+OverlayEntry? _toastAktif;
+
+void adminPesan(BuildContext context, String teks, {bool galat = false, bool peringatan = false, String? judul}) {
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+
+  if (_toastAktif?.mounted ?? false) _toastAktif!.remove();
+
+  late final OverlayEntry entri;
+  entri = OverlayEntry(
+    builder: (_) => _AdminToast(
+      judul: judul ?? (galat ? 'Gagal' : (peringatan ? 'Perhatian' : 'Berhasil')),
+      teks: teks,
+      warna: galat ? AppColors.danger : (peringatan ? AppColors.warningDark : AppColors.success),
+      ikon: galat
+          ? Icons.close_rounded
+          : (peringatan ? Icons.priority_high_rounded : Icons.check_rounded),
+      onSelesai: () {
+        if (entri.mounted) entri.remove();
+        if (identical(_toastAktif, entri)) _toastAktif = null;
+      },
+    ),
+  );
+  _toastAktif = entri;
+  overlay.insert(entri);
+}
+
+class _AdminToast extends StatefulWidget {
+  final String judul;
+  final String teks;
+  final Color warna;
+  final IconData ikon;
+  final VoidCallback onSelesai;
+
+  const _AdminToast({
+    required this.judul,
+    required this.teks,
+    required this.warna,
+    required this.ikon,
+    required this.onSelesai,
+  });
+
+  @override
+  State<_AdminToast> createState() => _AdminToastState();
+}
+
+class _AdminToastState extends State<_AdminToast> with TickerProviderStateMixin {
+  static const _lama = Duration(seconds: 4);
+
+  late final AnimationController _masuk = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
+  late final AnimationController _waktu = AnimationController(vsync: this, duration: _lama);
+  bool _menutup = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _masuk.forward();
+    _waktu.forward().whenComplete(_tutup);
+  }
+
+  Future<void> _tutup() async {
+    if (_menutup || !mounted) return;
+    _menutup = true;
+    _waktu.stop();
+    await _masuk.reverse();
+    widget.onSelesai();
+  }
+
+  @override
+  void dispose() {
+    _masuk.dispose();
+    _waktu.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final layar = MediaQuery.sizeOf(context);
+    final atas = MediaQuery.paddingOf(context).top + 16;
+    final lebar = layar.width < 480 ? layar.width - 32 : 380.0;
+    final lengkung = CurvedAnimation(parent: _masuk, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+
+    return Positioned(
+      top: atas,
+      right: 16,
+      width: lebar,
+      child: FadeTransition(
+        opacity: lengkung,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0.18, 0), end: Offset.zero).animate(lengkung),
+          child: MouseRegion(
+            onEnter: (_) => _waktu.stop(),
+            onExit: (_) {
+              if (!_menutup) _waktu.forward().whenComplete(_tutup);
+            },
+            child: Material(
+              color: AppColors.surface,
+              elevation: 10,
+              shadowColor: Colors.black.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppColors.divider),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 8, 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: widget.warna.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(widget.ikon, size: 20, color: widget.warna),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    widget.judul,
+                                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.textDark),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    widget.teks,
+                                    style: TextStyle(fontSize: 13, height: 1.35, color: AppColors.textMuted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: _tutup,
+                            tooltip: 'Tutup',
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(Icons.close_rounded, size: 18, color: AppColors.textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    AnimatedBuilder(
+                      animation: _waktu,
+                      builder: (context, _) => LinearProgressIndicator(
+                        value: 1 - _waktu.value,
+                        minHeight: 3,
+                        color: widget.warna,
+                        backgroundColor: AppColors.divider,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-          const SizedBox(width: 10),
-          Expanded(child: Text(teks, style: const TextStyle(fontSize: 13, color: Colors.white))),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+// Popup untuk aksi yang final, mis. dana dicairkan.
+Future<void> adminPopupBerhasil(BuildContext context, {required String judul, required String pesan}) {
+  return tampilDialogAdmin<void>(
+    context,
+    builder: (ctx) => Center(
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        elevation: 12,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.4, end: 1),
+                  duration: const Duration(milliseconds: 520),
+                  curve: Curves.elasticOut,
+                  builder: (context, v, child) => Transform.scale(scale: v, child: child),
+                  child: Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.success.withValues(alpha: 0.12),
+                      border: Border.all(color: AppColors.success.withValues(alpha: 0.35), width: 2),
+                    ),
+                    child: Icon(Icons.check_rounded, size: 42, color: AppColors.success),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(judul, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textDark)),
+                const SizedBox(height: 8),
+                Text(
+                  pesan,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, height: 1.45, color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    autofocus: true,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: adminAksen,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Oke', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     ),
+  );
+}
+
+// Dialog konfirmasi admin.
+class AdminDialog extends StatelessWidget {
+  final IconData ikon;
+  final Color? warna;
+  final Widget title;
+  final Widget content;
+  final List<Widget> actions;
+  final double lebar;
+
+  const AdminDialog({
+    super.key,
+    required this.title,
+    required this.content,
+    required this.actions,
+    this.ikon = Icons.help_outline_rounded,
+    this.warna,
+    this.lebar = 460,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = warna ?? adminAksen;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Material(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          elevation: 12,
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: lebar),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: w.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12)),
+                        child: Icon(ikon, size: 22, color: w),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: DefaultTextStyle.merge(
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.textDark),
+                          child: title,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  DefaultTextStyle.merge(
+                    style: TextStyle(fontSize: 14, height: 1.45, color: AppColors.textMuted),
+                    child: content,
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      for (var i = 0; i < actions.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 10),
+                        actions[i],
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Widget adminTombolBatal(VoidCallback? onPressed, {String label = 'Batal'}) {
+  return OutlinedButton(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      foregroundColor: AppColors.textDark,
+      side: BorderSide(color: AppColors.divider),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+  );
+}
+
+Widget adminTombolUtama(VoidCallback? onPressed, String label, {Color? warna}) {
+  return FilledButton(
+    onPressed: onPressed,
+    style: FilledButton.styleFrom(
+      backgroundColor: warna ?? adminAksen,
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
   );
 }
 
@@ -985,7 +1426,7 @@ Widget _kotakPilihan({
     child: Row(
       children: [
         Expanded(child: Text(teks, style: gaya, maxLines: 1, overflow: TextOverflow.ellipsis)),
-        Icon(Icons.keyboard_arrow_down_rounded, size: 19, color: adminAbu),
+        Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: adminAbu),
       ],
     ),
   );
@@ -1106,7 +1547,7 @@ Widget _selTabel(AdminKol k, Widget w) {
   return Expanded(
     flex: k.flex,
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8), // jarak antarkolom
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Align(
         alignment: k.kanan ? Alignment.centerRight : (k.tengah ? Alignment.center : Alignment.centerLeft),
         child: w,
@@ -1132,8 +1573,7 @@ class _BarisTabelState extends State<_BarisTabel> {
   @override
   Widget build(BuildContext context) {
     final b = widget.baris;
-    // Baris yang disorot kursor: latar sedikit kebiruan dan garis aksen biru di kiri.
-    // Baris yang menunggu ditinjau tetap memakai garis dan latar oranye.
+    // Sorot baris saat kursor lewat.
     final gelap = AppPalette.aktif == AppPalette.gelap;
     final warna = b.sorot
         ? AppColors.warningSoft
@@ -1142,7 +1582,7 @@ class _BarisTabelState extends State<_BarisTabel> {
             : AppColors.surface);
     final garis = b.sorot ? AppColors.accentOrange : (_hover ? AppColors.primaryBlue : Colors.transparent);
 
-    // Key mengikuti tema: saat ganti mode, baris langsung berwarna baru tanpa transisi (tidak ada efek menyapu).
+    // Key ikut tema supaya warna langsung berganti.
     final isi = AnimatedContainer(
       key: ValueKey(gelap),
       duration: const Duration(milliseconds: 120),
@@ -1172,9 +1612,93 @@ class _BarisTabelState extends State<_BarisTabel> {
   }
 }
 
-// Tabel dalam satu panel: pencarian, judul kolom, baris, lalu info jumlah.
-// Judul kolom yang bertanda `urut` bisa diklik untuk mengurutkan.
-// Di bawah lebar 760 tabel bisa digeser ke samping.
+// Kartu baris untuk layar HP.
+class _KartuBaris extends StatelessWidget {
+  final AdminBaris baris;
+  final List<AdminKol> kolom;
+
+  const _KartuBaris({required this.baris, required this.kolom});
+
+  static bool _hanyaStrip(Widget w) => w is Text && w.data == '-';
+
+  @override
+  Widget build(BuildContext context) {
+    final b = baris;
+    int? iJudul;
+    int? iStatus;
+    int? iAksi;
+    for (var i = 0; i < kolom.length; i++) {
+      final l = kolom[i].label;
+      if (l == 'No') continue;
+      if (l == 'Aksi') {
+        iAksi = i;
+      } else if (l == 'Status') {
+        iStatus = i;
+      } else {
+        iJudul ??= i;
+      }
+    }
+
+    final lainnya = [
+      for (var i = 0; i < kolom.length; i++)
+        if (i != iJudul && i != iStatus && i != iAksi && kolom[i].label != 'No') i,
+    ];
+
+    final isi = Container(
+      padding: const EdgeInsets.fromLTRB(13, 14, 14, 14),
+      decoration: BoxDecoration(
+        color: b.sorot ? AppColors.warningSoft : AppColors.surface,
+        border: Border(
+          left: BorderSide(color: b.sorot ? AppColors.accentOrange : Colors.transparent, width: 3),
+          bottom: BorderSide(color: AppColors.surfaceMuted),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (iJudul != null) Expanded(child: Align(alignment: Alignment.centerLeft, child: b.sel[iJudul])),
+              if (iStatus != null) ...[
+                const SizedBox(width: 10),
+                b.sel[iStatus],
+              ],
+            ],
+          ),
+          if (lainnya.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Divider(height: 1, color: AppColors.surfaceMuted),
+          ],
+          for (final i in lainnya) ...[
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 92,
+                  child: Text(kolom[i].label, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                ),
+                Expanded(child: Align(alignment: Alignment.centerLeft, child: b.sel[i])),
+              ],
+            ),
+          ],
+          // Aksi berisi "-" tidak ditampilkan.
+          if (iAksi != null && !_hanyaStrip(b.sel[iAksi])) ...[
+            const SizedBox(height: 14),
+            Align(alignment: Alignment.centerLeft, child: b.sel[iAksi]),
+          ],
+        ],
+      ),
+    );
+
+    return b.onTap == null
+        ? isi
+        : GestureDetector(behavior: HitTestBehavior.opaque, onTap: b.onTap, child: isi);
+  }
+}
+
+// Tabel dengan pencarian dan info jumlah.
 class AdminTabelBaru extends StatelessWidget {
   final Widget? atas;
   final List<AdminKol> kolom;
@@ -1202,6 +1726,8 @@ class AdminTabelBaru extends StatelessWidget {
   Widget _judulSel(AdminKol k, int i) {
     final teks = Text(
       k.label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textDark),
     );
     if (!k.urut || onUrut == null) return teks;
@@ -1215,7 +1741,7 @@ class AdminTabelBaru extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            teks,
+            Flexible(child: teks),
             const SizedBox(width: 3),
             Icon(
               aktif
@@ -1245,11 +1771,66 @@ class AdminTabelBaru extends StatelessWidget {
     );
   }
 
+  // Di HP urutan dipilih lewat menu.
+  Widget _urutHp() {
+    final bisa = [for (var i = 0; i < kolom.length; i++) if (kolom[i].urut) i];
+    if (onUrut == null || bisa.isEmpty) return const SizedBox.shrink();
+
+    final aktif = urutKolom;
+    final label = aktif == null ? 'Urutkan' : kolom[aktif].label;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: adminGaris))),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: PopupMenuButton<int>(
+          tooltip: 'Urutkan data',
+          onSelected: onUrut,
+          itemBuilder: (_) => [
+            for (final i in bisa)
+              PopupMenuItem<int>(
+                value: i,
+                child: Text(
+                  urutKolom == i ? '${kolom[i].label} ${urutNaik ? '(naik)' : '(turun)'}' : kolom[i].label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: urutKolom == i ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+              ),
+          ],
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: adminGaris),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.swap_vert_rounded, size: 16, color: AppColors.textDark),
+                const SizedBox(width: 6),
+                Text(
+                  aktif == null ? label : '$label ${urutNaik ? '↑' : '↓'}',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   // Badan tabel: judul kolom + baris. Kalau tinggi tersedia terbatas (halaman dua kolom di layar lebar),
   // judul kolom tetap diam di atas dan hanya baris datanya yang tergulir.
   Widget _badan(bool tetap) {
     return LayoutBuilder(
       builder: (context, c) {
+        if (c.maxWidth.isFinite && c.maxWidth < 120) return const SizedBox.shrink();
+
         final daftar = baris.isEmpty
             ? Padding(
                 padding: const EdgeInsets.symmetric(vertical: 44),
@@ -1262,6 +1843,19 @@ class AdminTabelBaru extends StatelessWidget {
                 ),
               )
             : Column(children: [for (final b in baris) _BarisTabel(baris: b, kolom: kolom)]);
+
+        // HP: tiap baris tampil sebagai kartu, tanpa perlu menggeser tabel ke samping.
+        if (c.maxWidth < 600 && baris.isEmpty) return daftar;
+
+        if (c.maxWidth < 600) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _urutHp(),
+              for (final b in baris) _KartuBaris(baris: b, kolom: kolom),
+            ],
+          );
+        }
 
         final isi = tetap
             ? Column(
@@ -1320,8 +1914,7 @@ class AdminTabelBaru extends StatelessWidget {
 
 enum AdminAksi { setujui, tolak, detail, netral, redam }
 
-// Tombol di kolom aksi tabel: berwarna penuh (merah lembut untuk aksi merusak), ikon di kiri teks, tinggi 32, sudut 8, teks 13.
-// Detail = biru utama, redam = putih berbingkai (teks merah), Setujui = hijau, Tolak = merah, netral = kuning.
+// Tombol aksi tabel, warnanya sesuai jenis.
 class AdminTombolAksi extends StatelessWidget {
   final String label;
   final AdminAksi jenis;
@@ -1382,7 +1975,7 @@ class AdminTombolAksi extends StatelessWidget {
         width: lebar ?? _lebarBawaan,
         child: OutlinedButton.icon(
           onPressed: onTap,
-          icon: ikonKustom ?? Icon(_ikon, size: 15),
+          icon: ikonKustom ?? Icon(_ikon, size: 16),
           iconAlignment: IconAlignment.start,
           label: Text(label, style: gaya),
           style: ButtonStyle(
@@ -1408,12 +2001,11 @@ class AdminTombolAksi extends StatelessWidget {
       width: lebar ?? _lebarBawaan,
       child: ElevatedButton.icon(
         onPressed: onTap,
-        icon: ikonKustom ?? Icon(_ikon, size: 15),
+        icon: ikonKustom ?? Icon(_ikon, size: 16),
         iconAlignment: IconAlignment.start,
         label: Text(label, style: gaya),
         style: ElevatedButton.styleFrom(
-          // Aksi yang merusak (Tolak, Cabut, Nonaktifkan) memakai merah lembut supaya tidak
-          // lebih mencolok daripada aksi utama; aksi lain berwarna penuh.
+          // Aksi merusak pakai merah lembut.
           backgroundColor: _lembut ? AppColors.dangerSoft : _warna,
           foregroundColor: _lembut ? AppColors.dangerDark : Colors.white,
           elevation: 0,
@@ -1454,7 +2046,7 @@ class AdminFooter extends StatelessWidget {
             ),
           ),
           SizedBox(width: 16),
-          Text('Panel Admin  ·  Versi 1.0', style: AppText.caption),
+          Text('Panel Admin  ·  Versi 3.0', style: AppText.caption),
         ],
       ),
     );
@@ -1480,9 +2072,7 @@ class AdminHalaman extends StatelessWidget {
   }
 }
 
-// Dialog admin: tidak tertutup saat area di luar diklik, hanya lewat tombol Tutup atau X.
-// Dengan begitu isian yang sedang ditulis tidak hilang karena klik yang tidak sengaja.
-// Latar belakang diburamkan dan digelapkan tipis supaya perhatian tertuju ke dialog.
+// Tidak tertutup kalau klik di luar, supaya isian tidak hilang.
 Future<T?> tampilDialogAdmin<T>(BuildContext context, {required WidgetBuilder builder}) {
   return showGeneralDialog<T>(
     context: context,
@@ -1531,7 +2121,7 @@ class AdminInfoTile extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(color: AppColors.infoSoft, borderRadius: BorderRadius.circular(12)),
-            child: Icon(ikon, size: 17, color: AppColors.primaryBlue),
+            child: Icon(ikon, size: 18, color: AppColors.primaryBlue),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1540,7 +2130,11 @@ class AdminInfoTile extends StatelessWidget {
               children: [
                 Text(label, style: AppText.caption),
                 const SizedBox(height: 2),
-                SelectableText(nilai.isEmpty ? '-' : nilai, style: AppText.subtitle),
+                SelectableText(
+                  nilai.isEmpty ? '-' : nilai,
+                  // Teks panjang tanpa spasi (email) sedikit diperkecil.
+                  style: !nilai.contains(' ') && nilai.length > 20 ? AppText.subtitle.copyWith(fontSize: 13) : AppText.subtitle,
+                ),
                 if (bawah != null) ...[const SizedBox(height: 8), bawah!],
               ],
             ),
@@ -1616,8 +2210,7 @@ class AdminKotakAlasan extends StatelessWidget {
   }
 }
 
-// Kerangka dialog detail: header (judul, lencana, tombol X), isi, dan tombol Tutup.
-// Kalau ada banner, tombol X melayang di atas gambar.
+// Kerangka dialog detail.
 class AdminDialogDetail extends StatelessWidget {
   final String judul;
   final String? subjudul;
@@ -1661,7 +2254,7 @@ class AdminDialogDetail extends StatelessWidget {
     return Dialog(
       backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(24),
+      insetPadding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 420 ? 16 : 24),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
@@ -1691,7 +2284,15 @@ class AdminDialogDetail extends StatelessWidget {
                           Text(judul, style: AppText.title),
                           if (subjudul != null) ...[
                             const SizedBox(height: 2),
-                            Text(subjudul!, style: AppText.small),
+                            // Email tetap satu baris.
+                            if (subjudul!.contains('@') && !subjudul!.contains(' '))
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(subjudul!, maxLines: 1, style: AppText.small),
+                              )
+                            else
+                              Text(subjudul!, style: AppText.small),
                           ],
                           if (lencana != null) ...[const SizedBox(height: 8), lencana!],
                         ],
@@ -1727,8 +2328,7 @@ class AdminDialogDetail extends StatelessWidget {
   }
 }
 
-// Pengatur tema untuk bilah atas admin: matahari = Terang, bulan = Gelap, dan panah membuka
-// panel berisi saklar "Ikuti perangkat". Matahari/bulan yang menyala menunjukkan tema yang sedang tampil.
+// Pilihan tema: terang, gelap, atau ikuti perangkat.
 class AdminTombolTema extends StatelessWidget {
   const AdminTombolTema({super.key});
 
@@ -1763,16 +2363,16 @@ class AdminTombolTema extends StatelessWidget {
     return Tooltip(
       message: label,
       child: Material(
-        animationDuration: Duration.zero, // warna berganti serempak dengan tema, tanpa memudar
+        animationDuration: Duration.zero,
         // Segmen aktif lebih terang daripada kapsulnya, di mode terang maupun gelap.
         color: aktif
             ? (AppPalette.aktif == AppPalette.gelap ? AppColors.border : AppColors.surface)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(8),
         elevation: aktif ? 1 : 0,
         shadowColor: AppColors.shadow,
         child: InkWell(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(8),
           onTap: onTap,
           child: SizedBox(
             width: 34,
@@ -1814,8 +2414,7 @@ class AdminTombolTema extends StatelessWidget {
       tooltip: 'Pengaturan tampilan',
       position: PopupMenuPosition.under,
       offset: const Offset(0, 10),
-      // Latar dan bingkai digambar di dalam item (bukan oleh popup) supaya ikut berganti warna
-      // saat tema diubah ketika panel masih terbuka.
+      // Digambar di item supaya ikut ganti warna saat panel masih terbuka.
       color: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
@@ -1835,7 +2434,7 @@ class AdminTombolTema extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: adminGaris),
                   boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0, 6))],
                 ),

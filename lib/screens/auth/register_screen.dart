@@ -5,6 +5,7 @@ import 'auth_widgets.dart';
 import 'login_screen.dart';
 import 'otp_screen.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/app_dialog.dart';
 
 class RegisterScreen extends StatefulWidget {
   final String? eventTitle;
@@ -46,12 +47,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     if (!_agreeToTerms) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Kamu harus menyetujui Syarat & Ketentuan terlebih dahulu'),
-          backgroundColor: AppColors.danger,
-        ),
-      );
+      tampilPesan(context, 'Anda harus menyetujui Syarat & Ketentuan terlebih dahulu', peringatan: true);
       return;
     }
 
@@ -68,9 +64,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (!mounted) return;
       final email = _emailController.text.trim();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Akun dibuat. Kode verifikasi dikirim ke $email.'), backgroundColor: AppColors.success),
-      );
+      tampilPesan(context, 'Akun dibuat. Kode verifikasi dikirim ke $email.');
 
       Navigator.pushReplacement(
         context,
@@ -78,10 +72,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
     } on AuthException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: AppColors.danger));
+      tampilPesan(context, e.message, galat: true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Terjadi kesalahan: $e'), backgroundColor: AppColors.danger));
+      tampilPesan(context, 'Terjadi kesalahan: $e', galat: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -101,7 +95,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget _indikatorPassword() {
     final k = _kekuatan(_passwordController.text);
     if (k == 0) return const SizedBox.shrink();
-    final warna = [AppColors.danger, Color(0xFFF59E0B), AppColors.success];
+    final warna = [AppColors.danger, AppColors.accentOrange, AppColors.success];
     const teks = ['Lemah', 'Sedang', 'Kuat'];
 
     return Padding(
@@ -170,7 +164,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 urutan: 0,
                 child: AuthJudul(
                   judul: widget.eventTitle != null ? 'Daftar untuk ${widget.eventTitle}' : 'Daftar Akun Baru',
-                  sub: 'Setelah daftar, kamu bisa mengajukan diri sebagai penyelenggara event kapan saja.',
+                  sub: 'Setelah daftar, Anda bisa mengajukan diri sebagai penyelenggara event kapan saja.',
                 ),
               ),
               const SizedBox(height: 24),

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../utils/app_colors.dart';
 import '../../widgets/app_input.dart';
-import 'admin_shell.dart';
+import 'admin_memuat.dart';
 import 'admin_widgets.dart';
 
 // Login admin lewat API. Peran admin diperiksa dari data akun di server.
@@ -52,7 +52,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const AdminShell()),
+        MaterialPageRoute(builder: (_) => const AdminMasuk()),
       );
     } catch (e) {
       if (mounted) setState(() => _galat = '$e');
@@ -68,7 +68,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       : Color.alphaBlend(AppColors.primaryBlue.withValues(alpha: 0.07), AppColors.surface);
 
   OutlineInputBorder _garis(Color warna, [double tebal = 1]) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: warna, width: tebal),
       );
 
@@ -77,7 +77,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     final garis = gelap ? const Color(0xFF2B3B5E) : AppColors.border;
 
     return appInput(hint: hint, icon: ikon, suffix: akhir, isi: _isiKolom).copyWith(
-      hintStyle: TextStyle(fontSize: 14.5, color: gelap ? const Color(0xFF8FA0BF) : const Color(0xFF66758C)),
+      hintStyle: TextStyle(fontSize: 14, color: gelap ? const Color(0xFF8FA0BF) : const Color(0xFF66758C)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       border: _garis(garis),
       enabledBorder: _garis(garis),
@@ -105,7 +105,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     );
   }
 
-  // Satu blok di tengah panel kanan: logo, sambutan, form, dan tombol masuk.
+  // Logo, sambutan, dan form.
   Widget _formulir() {
     return Form(
       key: _formKey,
@@ -131,7 +131,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           const SizedBox(height: 14),
           Text(
             'Masuk dengan akun admin untuk mengelola event, pengajuan penyelenggara, dan pengguna kampus.',
-            style: TextStyle(fontSize: 14.5, height: 1.55, color: adminAbu),
+            style: TextStyle(fontSize: 14, height: 1.55, color: adminAbu),
           ),
           const SizedBox(height: 32),
           _label('Email'),
@@ -187,7 +187,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   Expanded(
                     child: Text(
                       _galat!,
-                      style: TextStyle(fontSize: 12.5, color: AppColors.dangerDark),
+                      style: TextStyle(fontSize: 13, color: AppColors.dangerDark),
                     ),
                   ),
                 ],
@@ -206,7 +206,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 disabledBackgroundColor: AppColors.primaryBlue.withValues(alpha: 0.6),
                 disabledForegroundColor: Colors.white,
                 elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               child: _memproses
                   ? const SizedBox(
@@ -223,13 +223,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: Icon(Icons.info_outline_rounded, size: 15, color: adminAbu),
+                child: Icon(Icons.info_outline_rounded, size: 16, color: adminAbu),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Lupa kata sandi? Hubungi tim pengembang EventIn.',
-                  style: TextStyle(fontSize: 12.5, color: adminAbu),
+                  style: TextStyle(fontSize: 13, color: adminAbu),
                 ),
               ),
             ],
@@ -239,13 +239,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     );
   }
 
-  // ---------- tata letak ----------
-  // Kedua panel memakai satu warna yang sama dengan latar gambar, supaya ilustrasi menyatu
-  // tanpa garis batas: putih di mode terang, #0E1628 di mode gelap.
+  // Warna panel sama dengan latar gambar supaya menyatu.
   Color get _latar => AppColors.modeGelap ? const Color(0xFF0E1628) : Colors.white;
 
-  // Panel ilustrasi: versi terang di mode terang, versi gelap di mode gelap.
-  // Kedua gambar punya posisi elemen yang sama.
+  // Ilustrasi mengikuti mode terang atau gelap.
   Widget _ilustrasi() {
     final gelap = AppColors.modeGelap;
 
@@ -281,7 +278,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           ),
           Text('© 2026 EventIn', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: adminAbu)),
           const SizedBox(height: 6),
-          Text('Panel Admin  ·  Versi 1.0', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: adminAbu)),
+          Text('Panel Admin  ·  Versi 3.0', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: adminAbu)),
         ],
       ),
     );
@@ -289,20 +286,25 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _latar,
-      body: LayoutBuilder(
-        builder: (context, c) {
-          // Layar lebar: ilustrasi di kiri, form di kanan. Layar sempit: form saja.
-          if (c.maxWidth < 900) return _panelForm();
+    // Judul tab browser.
+    return Title(
+      title: 'Masuk - EventIn Admin',
+      color: AppColors.primaryBlue,
+      child: Scaffold(
+        backgroundColor: _latar,
+        body: LayoutBuilder(
+          builder: (context, c) {
+            // Layar lebar: ilustrasi di kiri, form di kanan. Layar sempit: form saja.
+            if (c.maxWidth < 900) return _panelForm();
 
-          return Row(
-            children: [
-              Expanded(child: _ilustrasi()),
-              Expanded(child: _panelForm()),
-            ],
-          );
-        },
+            return Row(
+              children: [
+                Expanded(child: _ilustrasi()),
+                Expanded(child: _panelForm()),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

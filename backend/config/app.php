@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Catat lama proses tiap permintaan API ke log. Nyalakan sementara saat mencari sumber lambat.
+    'catat_waktu' => (bool) env('CATAT_WAKTU', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

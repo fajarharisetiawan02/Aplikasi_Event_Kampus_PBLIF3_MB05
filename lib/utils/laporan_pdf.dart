@@ -5,15 +5,15 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../models/laporan_admin_model.dart';
 
-// Membuat berkas PDF laporan event (kertas A4 mendatar): logo di kiri, judul dan keterangan di kanan,
-// empat kartu ringkasan berwarna, lalu tabel dengan judul biru. Memakai font bawaan PDF.
+// PDF laporan A4 mendatar.
 Future<Uint8List> buatPdfLaporan({
   required List<LaporanBaris> baris,
   required LaporanTotal total,
   required String periode,
   required String kategori,
   required String Function(int) rupiah,
-  required Uint8List logo,
+  required String Function(LaporanBaris) statusTeks,
+  required Uint8List logo, // logo lengkap EventIn (ikon dan tulisan)
 }) async {
   final dokumen = pw.Document(title: 'Laporan Event EventIn', author: 'EventIn');
 
@@ -74,14 +74,16 @@ Future<Uint8List> buatPdfLaporan({
     return sel(teks(t, tebal: true, warna: PdfColors.white, ukuran: 8.5), rata: rata);
   }
 
-  pw.Widget lencana(bool batal) {
+  // Terbit berwarna hijau; Selesai dan Dibatalkan berwarna abu, sama seperti di halaman Laporan.
+  pw.Widget lencana(String status) {
+    final batal = status != 'Terbit';
     final latar = batal ? PdfColor.fromInt(0xFFE5E7EB) : PdfColor.fromInt(0xFFDCFCE7);
     final warna = batal ? PdfColor.fromInt(0xFF4B5563) : PdfColor.fromInt(0xFF15803D);
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: pw.BoxDecoration(color: latar, borderRadius: pw.BorderRadius.circular(8)),
       child: pw.Text(
-        batal ? 'Dibatalkan' : 'Terbit',
+        status,
         style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: warna),
       ),
     );
@@ -89,8 +91,8 @@ Future<Uint8List> buatPdfLaporan({
 
   const lebar = <int, pw.TableColumnWidth>{
     0: pw.FixedColumnWidth(28),
-    1: pw.FixedColumnWidth(62),
-    2: pw.FlexColumnWidth(5),
+    1: pw.FlexColumnWidth(5),
+    2: pw.FixedColumnWidth(62),
     3: pw.FlexColumnWidth(3),
     4: pw.FixedColumnWidth(52),
     5: pw.FixedColumnWidth(40),
@@ -108,9 +110,9 @@ Future<Uint8List> buatPdfLaporan({
         child: pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
-            pw.Text('EventIn - Kelola Event Kampus Lebih Mudah', style: pw.TextStyle(fontSize: 8, color: abu)),
+            pw.Text('EventIn - Informasi dan Pendaftaran Event Kampus', style: pw.TextStyle(fontSize: 8, color: abu)),
             pw.Text(
-              'Total ${total.event} event | Dicetak: $tanggalCetak | Hal. ${c.pageNumber}/${c.pagesCount}',
+              'Total ${total.event} event | Hal. ${c.pageNumber}/${c.pagesCount}',
               style: pw.TextStyle(fontSize: 8, color: abu),
             ),
           ],
@@ -120,12 +122,12 @@ Future<Uint8List> buatPdfLaporan({
         pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.center,
           children: [
-            pw.Image(gambarLogo, width: 62, height: 62),
+            pw.SizedBox(height: 50, child: pw.Image(gambarLogo, fit: pw.BoxFit.contain)),
             pw.Spacer(),
             pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
-                pw.Text('Laporan Event EventIn',
+                pw.Text('Laporan Event',
                     style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: biru)),
                 pw.SizedBox(height: 5),
                 pw.Text('Periode : $periode', style: pw.TextStyle(fontSize: 8.5, color: abu)),
@@ -179,8 +181,8 @@ Future<Uint8List> buatPdfLaporan({
               decoration: pw.BoxDecoration(color: biru),
               children: [
                 judulKolom('No', rata: pw.Alignment.center),
-                judulKolom('Tanggal'),
                 judulKolom('Event'),
+                judulKolom('Tanggal'),
                 judulKolom('Penyelenggara'),
                 judulKolom('Terjual', rata: pw.Alignment.center),
                 judulKolom('Hadir', rata: pw.Alignment.center),
@@ -196,7 +198,6 @@ Future<Uint8List> buatPdfLaporan({
                 ),
                 children: [
                   sel(teks('${i + 1}', warna: abu), rata: pw.Alignment.center),
-                  sel(teks(baris[i].tanggal == null ? '-' : tgl(baris[i].tanggal!))),
                   sel(
                     pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -207,11 +208,12 @@ Future<Uint8List> buatPdfLaporan({
                       ],
                     ),
                   ),
+                  sel(teks(baris[i].tanggal == null ? '-' : tgl(baris[i].tanggal!))),
                   sel(teks(baris[i].penyelenggara)),
                   sel(teks('${baris[i].tiketTerjual} / ${baris[i].kuota}'), rata: pw.Alignment.center),
                   sel(teks('${baris[i].hadir}'), rata: pw.Alignment.center),
                   sel(teks(rupiah(baris[i].pendapatan), tebal: true), rata: pw.Alignment.centerRight),
-                  sel(lencana(baris[i].dibatalkan), rata: pw.Alignment.center),
+                  sel(lencana(statusTeks(baris[i])), rata: pw.Alignment.center),
                 ],
               ),
             pw.TableRow(
@@ -221,8 +223,8 @@ Future<Uint8List> buatPdfLaporan({
               ),
               children: [
                 sel(teks('')),
-                sel(teks('')),
                 sel(teks('Total', tebal: true)),
+                sel(teks('')),
                 sel(teks('')),
                 sel(teks('${total.tiketTerjual}', tebal: true), rata: pw.Alignment.center),
                 sel(teks('${total.hadir}', tebal: true), rata: pw.Alignment.center),

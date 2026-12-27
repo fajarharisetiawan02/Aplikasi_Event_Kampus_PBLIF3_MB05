@@ -2,14 +2,14 @@ int _int(dynamic v) => (v as num?)?.toInt() ?? 0;
 
 class TrenBulan {
   final int tahun;
-  final int bulan; // 1-12
+  final int bulan;
   final int tiket;
   final int pendapatan;
 
   const TrenBulan({required this.tahun, required this.bulan, required this.tiket, required this.pendapatan});
 
   factory TrenBulan.fromJson(Map<String, dynamic> json) {
-    final bagian = '${json['bulan'] ?? ''}'.split('-'); // format yyyy-MM dari server
+    final bagian = '${json['bulan'] ?? ''}'.split('-');
     return TrenBulan(
       tahun: bagian.isNotEmpty ? int.tryParse(bagian[0]) ?? 0 : 0,
       bulan: bagian.length > 1 ? int.tryParse(bagian[1]) ?? 1 : 1,

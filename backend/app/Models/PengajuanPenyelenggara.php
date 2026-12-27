@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PencabutanPenyelenggara;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -43,6 +44,22 @@ class PengajuanPenyelenggara extends Model
                 'email' => $this->user->email,
                 'nim' => $this->user->nim,
             ];
+        }
+
+        // Penyelenggara yang masih aktif: admin perlu tahu event berjalan dan saldo sebelum mencabut,
+        // serta apakah ia meminta kembali menjadi mahasiswa.
+        if ($denganPemohon && $this->status === 'disetujui') {
+            $hambatan = PencabutanPenyelenggara::hambatan($this->user);
+            $data['ringkasan'] = [
+                'event_berjalan' => $hambatan['event_berjalan'],
+                'saldo' => $hambatan['saldo'],
+                'bisa_dicabut' => ! $hambatan['ada'],
+            ];
+
+            $data['permintaan_kembali'] = PermintaanKembali::where('user_id', $this->user_id)
+                ->where('status', 'menunggu')
+                ->latest('id')
+                ->first()?->toApiArray();
         }
 
         return $data;

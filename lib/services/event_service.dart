@@ -42,7 +42,6 @@ class EventService {
     return body['data']['banner_url'] as String;
   }
 
-  // Admin
   static Future<Map<String, dynamic>> approve(int id) async {
     final body = await ApiClient.put('/events/$id/approve');
     return Map<String, dynamic>.from(body['data']);

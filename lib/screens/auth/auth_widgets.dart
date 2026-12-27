@@ -51,7 +51,6 @@ class AuthJudul extends StatelessWidget {
   }
 }
 
-// Tombol utama penuh lebar dengan keadaan memuat.
 class AuthTombol extends StatelessWidget {
   final String label;
   final bool memuat;
@@ -86,8 +85,7 @@ class AuthTombol extends StatelessWidget {
   }
 }
 
-// Memunculkan isi halaman dengan memudar dan bergeser naik tipis, bergiliran
-// menurut urutannya. Hanya berjalan sekali saat halaman pertama kali dibuka.
+// Animasi masuk halaman, hanya sekali.
 class AuthMuncul extends StatefulWidget {
   final int urutan;
   final Widget child;

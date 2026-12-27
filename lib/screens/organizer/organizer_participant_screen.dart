@@ -10,6 +10,7 @@ import '../../widgets/detail_parts.dart';
 import '../../widgets/list_controls.dart';
 import '../../widgets/state_views.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/app_dialog.dart';
 
 class OrganizerParticipantScreen extends StatefulWidget {
   const OrganizerParticipantScreen({super.key});
@@ -103,15 +104,10 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
     _muat();
   }
 
-  void _pesan(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
-    );
+  void _pesan(String text, {bool galat = false, bool peringatan = false}) {
+    if (!mounted) return;
+    tampilPesan(context, text, galat: galat, peringatan: peringatan);
   }
-
-  // =========================
-  // WARNA STATUS
-  // =========================
 
   Color _warnaTeks(StatusPeserta s) {
     switch (s) {
@@ -143,10 +139,6 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
     return StatusBadge(label: labelStatus(s), textColor: _warnaTeks(s), bgColor: _warnaLatar(s));
   }
 
-  // =========================
-  // TAMPILAN
-  // =========================
-
   @override
   Widget build(BuildContext context) {
     final keyword = _searchController.text.trim().toLowerCase();
@@ -168,6 +160,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
 
     // Yang dibatalkan tidak dihitung sebagai peserta.
     final jumlahAktif = dalamEvent.where((p) => p.status != StatusPeserta.batal).length;
+    final jumlahBatal = dalamEvent.length - jumlahAktif;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,7 +176,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
               ),
               const SizedBox(height: 2),
               Text(
-                '$jumlahAktif peserta',
+                jumlahBatal > 0 ? '$jumlahAktif peserta · $jumlahBatal dibatalkan' : '$jumlahAktif peserta',
                 style: AppText.caption,
               ),
               const SizedBox(height: 14),
@@ -263,18 +256,25 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                 style: AppText.sectionTitle,
               ),
               const SizedBox(height: 6),
-              for (final e in pilihan)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(e?.judul ?? 'Semua event', style: const TextStyle(fontSize: 14)),
-                  trailing: _event == e?.id
-                      ? Icon(Icons.check_rounded, color: AppColors.primaryBlue)
-                      : null,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    setState(() => _event = e?.id);
-                  },
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final e in pilihan)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(e?.judul ?? 'Semua event', style: const TextStyle(fontSize: 14)),
+                        trailing: _event == e?.id
+                            ? Icon(Icons.check_rounded, color: AppColors.primaryBlue)
+                            : null,
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          setState(() => _event = e?.id);
+                        },
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
         ),
@@ -382,10 +382,6 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
     );
   }
 
-  // =========================
-  // DETAIL + AKSI MANUAL
-  // =========================
-
   Future<void> _ubah(PesertaModel p, String status, String pesan) async {
     if (_sibuk) return;
     setState(() => _sibuk = true);
@@ -398,26 +394,21 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
       _pesan(pesan);
     } on AuthException catch (e) {
       if (!mounted) return;
-      _pesan(e.message);
+      _pesan(e.message, galat: true);
     } finally {
       if (mounted) setState(() => _sibuk = false);
     }
   }
 
   Future<void> _konfirmasiBatal(PesertaModel p) async {
-    final ya = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Batalkan tiket?'),
-        content: Text('Tiket ${p.nama} akan dibatalkan dan kuota dikembalikan.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tidak')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Batalkan', style: TextStyle(color: AppColors.danger)),
-          ),
-        ],
-      ),
+    final ya = await tampilKonfirmasi(
+      context,
+      judul: 'Batalkan tiket?',
+      isi: 'Tiket ${p.nama} akan dibatalkan dan kuota dikembalikan.',
+      ikon: Icons.cancel_outlined,
+      warna: AppColors.danger,
+      labelYa: 'Batalkan',
+      labelBatal: 'Tidak',
     );
     if (ya == true) _ubah(p, 'dibatalkan', 'Tiket ${p.nama} dibatalkan');
   }
@@ -471,11 +462,6 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                 if (p.email.isNotEmpty) InfoRow(label: 'Email', value: p.email),
                 if (p.noHp.isNotEmpty) InfoRow(label: 'No. HP', value: p.noHp),
                 const SizedBox(height: 14),
-                if (p.status == StatusPeserta.menunggu)
-                  ActionButton(label: 'Tandai lunas (tunai)', icon: Icons.payments_outlined, onTap: () {
-                    Navigator.pop(ctx);
-                    _ubah(p, 'lunas', '${p.nama} ditandai lunas');
-                  }),
                 if (p.status == StatusPeserta.lunas)
                   ActionButton(label: 'Check-in manual', icon: Icons.login_rounded, onTap: () {
                     Navigator.pop(ctx);
@@ -499,6 +485,7 @@ class _OrganizerParticipantScreenState extends State<OrganizerParticipantScreen>
                       child: const Text('Batalkan tiket', style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
                   ),
+                  if (p.status == StatusPeserta.lunas)
                   Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text(

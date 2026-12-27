@@ -9,19 +9,23 @@ import '../../utils/app_colors.dart';
 import '../../widgets/event_image.dart';
 import '../../utils/app_text.dart';
 import 'organizer_event_detail_screen.dart';
+import 'organizer_saldo_screen.dart';
 import '../../models/notifikasi_model.dart';
 import '../../utils/notifikasi_store.dart';
 import '../../widgets/notifikasi_widgets.dart';
 import '../user/notifikasi_screen.dart';
+import '../../widgets/app_dialog.dart';
 
 class OrganizerDashboardScreen extends StatefulWidget {
   final VoidCallback onOpenEvent;
   final VoidCallback onOpenPeserta;
+  final VoidCallback onOpenProfil;
 
   const OrganizerDashboardScreen({
     super.key,
     required this.onOpenEvent,
     required this.onOpenPeserta,
+    required this.onOpenProfil,
   });
 
   @override
@@ -107,10 +111,9 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
     } catch (_) {}
   }
 
-  void _pesan(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
-    );
+  void _pesan(String text, {bool galat = false, bool peringatan = false}) {
+    if (!mounted) return;
+    tampilPesan(context, text, galat: galat, peringatan: peringatan);
   }
 
   // Buka detail event; setelah kembali, ringkasan dimuat ulang karena event bisa berubah atau terhapus.
@@ -124,7 +127,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
     _muat();
   }
 
-  // formatRupiah(0) mengembalikan "Gratis", padahal untuk pendapatan artinya Rp 0.
+  // formatRupiah(0) hasilnya "Gratis", untuk pendapatan harus Rp 0.
   String _rupiah(int nilai) => nilai == 0 ? 'Rp 0' : formatRupiah(nilai);
 
   String _tanggal(String iso) {
@@ -204,7 +207,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
         children: [
           Expanded(child: _statCard(Icons.confirmation_num_outlined, AppColors.accentOrange, '${d.tiketTerjual}', 'Tiket terjual')),
           const SizedBox(width: 8),
-          Expanded(child: _statCard(Icons.how_to_reg_outlined, const Color(0xFF7C3AED), '${d.pesertaHadir}', 'Sudah hadir')),
+          Expanded(child: _statCard(Icons.how_to_reg_outlined, AppColors.ungu, '${d.pesertaHadir}', 'Sudah hadir')),
         ],
       ),
       const SizedBox(height: 12),
@@ -239,28 +242,68 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
     ];
   }
 
-  // =========================
-  // BAGIAN ATAS
-  // =========================
+  // Dua huruf awal nama untuk avatar, mis. "Fajar Hari Setiawan" menjadi "FH".
+  String _inisial(String nama) {
+    final kata = nama.trim().split(RegExp(r'\s+')).where((k) => k.isNotEmpty).toList();
+    if (kata.isEmpty) return '?';
+    if (kata.length == 1) return kata.first[0].toUpperCase();
+    return (kata[0][0] + kata[1][0]).toUpperCase();
+  }
 
   Widget _header(String nama) {
+    final pengajuan = AuthService.currentUser?.pengajuan;
+    final organisasi = pengajuan?.organisasi ?? '';
+    final jabatan = pengajuan?.jabatan ?? '';
+    final keterangan = [if (jabatan.isNotEmpty) jabatan, if (organisasi.isNotEmpty) organisasi].join(' · ');
+
     return Row(
       children: [
+        Container(
+          width: 52,
+          height: 52,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.biruTua, AppColors.primaryBlue],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primaryBlue.withValues(alpha: 0.25),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Text(
+            _inisial(nama),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+          ),
+        ),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Dashboard penyelenggara',
-                style: AppText.caption,
-              ),
-              const SizedBox(height: 2),
+              Text('Halo, penyelenggara', style: AppText.caption),
+              const SizedBox(height: 1),
               Text(
                 nama,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppText.pageTitle,
+                style: AppText.pageTitle.copyWith(fontSize: 20),
               ),
+              if (keterangan.isNotEmpty) ...[
+                const SizedBox(height: 1),
+                Text(
+                  keterangan,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.tiny,
+                ),
+              ],
             ],
           ),
         ),
@@ -300,11 +343,26 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
       widget.onOpenEvent();
       return true;
     }
+    if (n.untukProfil) {
+      widget.onOpenProfil();
+      return true;
+    }
     if (n.untukPeserta) {
       widget.onOpenPeserta();
       return true;
     }
+    if (n.untukPenarikanPenyelenggara) {
+      // Layar notifikasi menutup dirinya setelah ini, jadi halaman saldo dibuka sesudahnya.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _bukaSaldo();
+      });
+      return true;
+    }
     return false;
+  }
+
+  void _bukaSaldo() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const OrganizerSaldoScreen()));
   }
 
   Widget _gagalMemuat() {
@@ -333,7 +391,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
       padding: const EdgeInsets.all(20),
       decoration: _cardDecoration(),
       child: Text(
-        'Belum ada event. Buat event pertamamu di tab Event.',
+        'Belum ada event. Buat event pertama di tab Event.',
         textAlign: TextAlign.center,
         style: AppText.small,
       ),
@@ -386,10 +444,6 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
       ),
     );
   }
-
-  // =========================
-  // RINGKASAN
-  // =========================
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
@@ -444,61 +498,77 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   }
 
   Widget _pendapatanCard(int total) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.primaryBlue,
+    // Kartu bisa diketuk: membuka halaman saldo untuk menarik hasil penjualan.
+    return Material(
+      color: AppColors.primaryBlue,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.cahaya(AppColors.primaryBlue, 0.25),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+        onTap: _bukaSaldo,
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.cahaya(AppColors.primaryBlue, 0.25),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Total pendapatan',
-                  style: TextStyle(fontSize: 12, color: Colors.white70),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Total pendapatan',
+                      style: TextStyle(fontSize: 12, color: Colors.white70),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _rupiah(total),
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  _rupiah(total),
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-              ],
-            ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.account_balance_wallet_outlined, size: 14, color: Colors.white),
+                    SizedBox(width: 5),
+                    Text(
+                      'Saldo',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                    Icon(Icons.chevron_right_rounded, size: 16, color: Colors.white),
+                  ],
+                ),
+              ),
+            ],
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Text(
-              'Semua event',
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  // =========================
-  // EVENT TERBARU
-  // =========================
-
-  (String, Color) _labelStatus(String status) {
+  (String, Color) _labelStatus(String status, String tanggal) {
     switch (status) {
       case 'published':
-        return ('Terbit', AppColors.success);
+        // Event yang tanggalnya sudah lewat ditandai selesai, sama seperti di daftar event.
+        final t = DateTime.tryParse(tanggal);
+        final n = DateTime.now();
+        final lewat = t != null && t.isBefore(DateTime(n.year, n.month, n.day));
+        return lewat ? ('Selesai', AppColors.textMuted) : ('Terbit', AppColors.success);
       case 'pending':
         return ('Menunggu persetujuan', AppColors.accentOrange);
       case 'rejected':
@@ -512,7 +582,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
 
   Widget _eventCard(EventRingkas e) {
     final gratis = e.harga == 0;
-    final (labelStatus, warnaStatus) = _labelStatus(e.status);
+    final (labelStatus, warnaStatus) = _labelStatus(e.status, e.tanggal);
 
     return Material(
       color: AppColors.surface,
@@ -545,7 +615,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                         const SizedBox(height: 5),
                         Row(
                           children: [
-                            Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textMuted),
+                            Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.textMuted),
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(
@@ -560,7 +630,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                         const SizedBox(height: 3),
                         Row(
                           children: [
-                            Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
+                            Icon(Icons.location_on_outlined, size: 14, color: AppColors.textMuted),
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(

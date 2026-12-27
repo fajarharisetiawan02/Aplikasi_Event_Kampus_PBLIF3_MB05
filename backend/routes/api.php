@@ -11,6 +11,9 @@ use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PanitiaController;
 use App\Http\Controllers\PanitiaScanController;
 use App\Http\Controllers\PengajuanPenyelenggaraController;
+use App\Http\Controllers\PenarikanController;
+use App\Http\Controllers\PermintaanKembaliController;
+use App\Http\Controllers\RefundController;
 use App\Http\Controllers\RegistrationController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,6 +21,8 @@ Route::post('/register', [AuthController::class, 'register'])->middleware('throt
 Route::post('/verifikasi-otp', [AuthController::class, 'verifikasiOtp'])->middleware('throttle:10,1');
 Route::post('/kirim-ulang-otp', [AuthController::class, 'kirimUlangOtp'])->middleware('throttle:5,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/lupa-sandi', [AuthController::class, 'lupaSandi'])->middleware('throttle:10,1');
+Route::post('/atur-ulang-sandi', [AuthController::class, 'aturUlangSandi'])->middleware('throttle:10,1');
 
 Route::get('/kategori', [KategoriController::class, 'index']);
 Route::get('/events', [EventController::class, 'index']);
@@ -64,6 +69,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/pengajuan-penyelenggara/{pengajuan}/tolak', [PengajuanPenyelenggaraController::class, 'tolak'])->whereNumber('pengajuan');
     Route::put('/pengajuan-penyelenggara/{pengajuan}/cabut', [PengajuanPenyelenggaraController::class, 'cabut'])->whereNumber('pengajuan');
 
+    // Penyelenggara meminta kembali menjadi mahasiswa, admin yang memutuskan
+    Route::get('/kembali-mahasiswa', [PermintaanKembaliController::class, 'saya']);
+    Route::post('/kembali-mahasiswa', [PermintaanKembaliController::class, 'store'])->middleware('throttle:10,1');
+    Route::put('/admin/kembali-mahasiswa/{permintaan}/setujui', [PermintaanKembaliController::class, 'setujui'])->whereNumber('permintaan');
+    Route::put('/admin/kembali-mahasiswa/{permintaan}/tolak', [PermintaanKembaliController::class, 'tolak'])->whereNumber('permintaan');
+
+    // Refund tiket QRIS dari event yang dibatalkan: peserta mengajukan, admin memproses
+    Route::post('/tickets/{registration}/refund', [RefundController::class, 'store'])->whereNumber('registration')->middleware('throttle:20,1');
+    Route::get('/admin/refund', [RefundController::class, 'index']);
+    Route::put('/admin/refund/{refund}/selesai', [RefundController::class, 'selesai'])->whereNumber('refund');
+    Route::put('/admin/refund/{refund}/tolak', [RefundController::class, 'tolak'])->whereNumber('refund');
+
     // Admin mengelola akun pengguna
     Route::get('/admin/pengguna', [AdminPenggunaController::class, 'index']);
     Route::put('/admin/pengguna/{pengguna}/aktif', [AdminPenggunaController::class, 'ubahAktif'])->whereNumber('pengguna');
@@ -75,6 +92,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/admin/kategori', [KategoriController::class, 'store']);
     Route::put('/admin/kategori/{kategori}', [KategoriController::class, 'update'])->whereNumber('kategori');
     Route::delete('/admin/kategori/{kategori}', [KategoriController::class, 'destroy'])->whereNumber('kategori');
+
+    // Penarikan hasil penjualan tiket: penyelenggara mengajukan, admin memproses
+    Route::get('/penarikan', [PenarikanController::class, 'index']);
+    Route::post('/penarikan', [PenarikanController::class, 'store'])->middleware('throttle:20,1');
+    Route::put('/penarikan/{penarikan}/batal', [PenarikanController::class, 'batal'])->whereNumber('penarikan');
+    Route::get('/admin/penarikan', [PenarikanController::class, 'indexAdmin']);
+    Route::put('/admin/penarikan/{penarikan}/setujui', [PenarikanController::class, 'setujui'])->whereNumber('penarikan');
+    Route::put('/admin/penarikan/{penarikan}/tolak', [PenarikanController::class, 'tolak'])->whereNumber('penarikan');
+    Route::put('/admin/penarikan/{penarikan}/cairkan', [PenarikanController::class, 'cairkan'])->whereNumber('penarikan');
 
     // Penyelenggara mengelola panitia per event
     Route::get('/events/{event}/panitia', [PanitiaController::class, 'index'])->whereNumber('event');
@@ -92,5 +118,6 @@ Route::get('/banners/{file}', function (string $file) {
     $path = storage_path('app/public/banners/' . basename($file));
     abort_unless(is_file($path), 404);
 
-    return response()->file($path);
+    // Banner jarang berubah (nama file acak), jadi boleh disimpan di peramban selama seminggu.
+    return response()->file($path, ['Cache-Control' => 'public, max-age=604800']);
 });

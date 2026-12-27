@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
+import '../../utils/admin_alamat.dart';
 import '../../utils/admin_store.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_palette.dart';
@@ -13,18 +14,16 @@ import 'admin_event_screen.dart';
 import 'admin_kategori_screen.dart';
 import 'admin_laporan_screen.dart';
 import 'admin_login_screen.dart';
+import 'admin_penarikan_screen.dart';
+import 'admin_refund_screen.dart';
 import 'admin_pengajuan_screen.dart';
 import 'admin_pengguna_screen.dart';
 import 'admin_profil_screen.dart';
 import 'admin_widgets.dart';
 
-// Kerangka admin: sidebar navy setinggi layar di kiri, lalu topbar putih
-// (judul halaman, lonceng, akun, keluar) dan isi di sebelah kanannya.
-// Di layar sempit sidebar menjadi drawer.
-// Biru utama mobile (1565E0) diturunkan; di mode gelap sidebar dibuat lebih tua lagi.
+// Sidebar di kiri, topbar di atas. Di layar sempit sidebar jadi drawer.
 Color get _sidebarNavy => AppPalette.aktif == AppPalette.gelap ? const Color(0xFF0A2447) : const Color(0xFF0C4DA5);
 const Color _sidebarGrup = Colors.white70;
-const Color _lencanaOranye = Color(0xFFE65100); // lebih tua dari oranye biasa agar angka putih terbaca
 const Color _sidebarTeks = Colors.white;
 const Color _sidebarIkon = Colors.white;
 Color get _latar => AppColors.background;
@@ -39,6 +38,7 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> {
   int _index = 0;
+  bool _keluarSedang = false;
 
   // Data pengajuan disegarkan otomatis supaya admin tidak perlu memuat ulang halaman.
   static const _jedaSegar = Duration(seconds: 20);
@@ -51,6 +51,19 @@ class _AdminShellState extends State<AdminShell> {
   @override
   void initState() {
     super.initState();
+    // Buka halaman sesuai alamat di browser.
+    var alamat = AdminAlamat.sekarang.value;
+    if (JalurAdmin.indeksDari(alamat.jalur) == null) {
+      alamat = AdminAlamat.tujuan ?? AdminAlamat.untukHalaman(0);
+    }
+    AdminAlamat.tujuan = null;
+    _index = JalurAdmin.indeksDari(alamat.jalur) ?? 0;
+    if (alamat != AdminAlamat.sekarang.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) AdminAlamat.pergi(alamat);
+      });
+    }
+    AdminAlamat.sekarang.addListener(_alamatBerubah);
     muatPengajuan().then((_) {
       _menungguTerakhir = _jumlahMenunggu();
     }).catchError((Object e) {
@@ -59,19 +72,37 @@ class _AdminShellState extends State<AdminShell> {
     NotifikasiStore.mulai();
     muatKategori(); // dipakai filter di Laporan dan Event; gagal pun daftar bawaan tetap ada
     muatPengguna().catchError((Object _) {}); // angka di Beranda; kalau gagal, halaman Pengguna menampilkan galatnya
+    segarkanLencanaPenarikan();
+    segarkanLencanaRefund();
     _segarOtomatis = Timer.periodic(_jedaSegar, (_) => _segarkan());
   }
 
   @override
   void dispose() {
+    AdminAlamat.sekarang.removeListener(_alamatBerubah);
     _segarOtomatis?.cancel();
     NotifikasiStore.berhenti();
     super.dispose();
   }
 
-  // Diam-diam: kalau gagal, data lama tetap tampil tanpa pesan galat.
+  // Alamat berubah dari browser (tombol back/forward, tautan). Menu yang tampil mengikutinya.
+  void _alamatBerubah() {
+    if (_keluarSedang || !mounted) return;
+    final i = JalurAdmin.indeksDari(AdminAlamat.sekarang.value.jalur);
+    if (i == null) {
+      // alamat bukan halaman admin: tetap di halaman yang sedang tampil
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_keluarSedang) AdminAlamat.pergi(AdminAlamat.untukHalaman(_index));
+      });
+    } else if (i != _index) {
+      setState(() => _index = i);
+    }
+  }
+
   Future<void> _segarkan() async {
     muatPengguna().catchError((Object _) {});
+    segarkanLencanaPenarikan();
+    segarkanLencanaRefund();
     try {
       await muatPengajuan();
     } catch (_) {
@@ -93,17 +124,39 @@ class _AdminShellState extends State<AdminShell> {
     (Icons.category_outlined, 'Kategori', 'Kategori', 'Atur kategori yang bisa dipilih penyelenggara'),
     (Icons.people_outline_rounded, 'Pengguna', 'Pengguna', 'Kelola akun mahasiswa, penyelenggara, dan admin'),
     (Icons.assessment_outlined, 'Laporan', 'Laporan', 'Rekap event, tiket terjual, dan pendapatan'),
+    (Icons.account_balance_wallet_outlined, 'Penarikan', 'Penarikan', 'Proses penarikan hasil penjualan penyelenggara'),
+    (Icons.currency_exchange_rounded, 'Refund', 'Refund', 'Proses pengembalian dana tiket event yang dibatalkan'),
     // Halaman tanpa menu di sidebar: dibuka dari menu akun di topbar.
     (Icons.person_outline_rounded, 'Profil', 'Profil', 'Kelola informasi akun dan kata sandi'),
   ];
 
   // Menu yang tampil di sidebar; entri setelahnya hanya halaman.
-  static const _halamanProfil = 6;
-  static const _jumlahMenuSidebar = 6;
+  static const _halamanPenarikan = 6;
+  static const _halamanRefund = 7;
+  static const _halamanProfil = 8;
+  static const _jumlahMenuSidebar = 8;
 
   Future<void> _keluar() async {
+    final yakin = await tampilDialogAdmin<bool>(
+      context,
+      builder: (ctx) => AdminDialog(
+        ikon: Icons.logout_rounded,
+        warna: AppColors.danger,
+        title: const Text('Keluar dari akun?'),
+        content: const Text('Anda perlu masuk lagi untuk mengelola EventIn.'),
+        actions: [
+          adminTombolBatal(() => Navigator.pop(ctx, false)),
+          adminTombolUtama(() => Navigator.pop(ctx, true), 'Keluar', warna: AppColors.danger),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+
     await AuthService.logout();
     if (!mounted) return;
+    _keluarSedang = true;
+    AdminAlamat.tujuan = null;
+    AdminAlamat.pergi(const AlamatAdmin(JalurAdmin.masuk));
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
@@ -113,9 +166,8 @@ class _AdminShellState extends State<AdminShell> {
 
   void _pilih(int i) {
     setState(() => _index = i);
+    AdminAlamat.pergi(AdminAlamat.untukHalaman(i));
   }
-
-  int _menunggu(List<Pengajuan> data) => data.where((p) => p.status == StatusPengajuan.menunggu).length;
 
   String get _nama => AuthService.currentUser?.nama ?? 'Admin EventIn';
 
@@ -124,8 +176,7 @@ class _AdminShellState extends State<AdminShell> {
     return n.isEmpty ? 'A' : n.split(' ').take(2).map((x) => x[0].toUpperCase()).join();
   }
 
-  // ---------- sidebar ----------
-  // Logo di kiri atas, lalu garis pemisah yang tidak penuh (ada jarak di kedua sisi).
+  // Sidebar
   Widget _logo() {
     return Column(
       children: [
@@ -177,8 +228,7 @@ class _AdminShellState extends State<AdminShell> {
     final warnaIkon = aktif ? AppColors.primaryBlue : _sidebarIkon;
     final durasi = MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 250);
 
-    // Latar putih menu aktif digambar di belakang daftar dan bergeser (lihat _sidebar),
-    // jadi di sini hanya ada isi menu.
+    // Latar menu aktif digambar terpisah (lihat _sidebar).
     return SizedBox(
       height: _tinggiItem,
       child: Padding(
@@ -199,14 +249,14 @@ class _AdminShellState extends State<AdminShell> {
                   TweenAnimationBuilder<Color?>(
                     tween: ColorTween(end: warnaIkon),
                     duration: durasi,
-                    builder: (_, warna, _) => Icon(_menu[i].$1, size: 21, color: warna),
+                    builder: (_, warna, _) => Icon(_menu[i].$1, size: 20, color: warna),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: AnimatedDefaultTextStyle(
                       duration: durasi,
                       style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(
-                        fontSize: 13.5,
+                        fontSize: 14,
                         fontWeight: aktif ? FontWeight.bold : FontWeight.w500,
                         color: warnaTeks,
                         decoration: TextDecoration.none,
@@ -214,11 +264,6 @@ class _AdminShellState extends State<AdminShell> {
                       child: Text(_menu[i].$2),
                     ),
                   ),
-                  if (i == 1)
-                    ValueListenableBuilder<List<Pengajuan>>(
-                      valueListenable: daftarPengajuan,
-                      builder: (_, data, _) => _LencanaDenyut(jumlah: _menunggu(data), ukuran: 11),
-                    ),
                 ],
               ),
             ),
@@ -269,7 +314,7 @@ class _AdminShellState extends State<AdminShell> {
               ),
             ),
           ),
-          // Di drawer (layar sempit) topbar tidak memuat akun, jadi akun dan keluar ada di sini.
+          // Di drawer, akun dan keluar ditaruh di sini.
           if (drawer) _akunDrawer(),
         ],
       ),
@@ -284,32 +329,48 @@ class _AdminShellState extends State<AdminShell> {
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 17,
-            backgroundColor: Colors.white,
-            child: Text(_inisial, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: adminNavy)),
-          ),
-          const SizedBox(width: 10),
+          // Ketuk nama untuk membuka halaman Profil (di layar sempit tidak ada menu akun di topbar).
           Expanded(
-            child: Text(
-              _nama,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () {
+                _pilih(_halamanProfil);
+                Navigator.pop(context);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 17,
+                      backgroundColor: Colors.white,
+                      child: Text(_inisial, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: adminNavy)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _nama,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           IconButton(
             tooltip: 'Keluar',
             onPressed: _keluar,
-            icon: const Icon(Icons.logout_rounded, size: 19, color: Color(0xFFFF9B9B)),
+            icon: const Icon(Icons.logout_rounded, size: 20, color: Color(0xFFFF9B9B)),
           ),
         ],
       ),
     );
   }
 
-  // ---------- topbar ----------
-  // Lonceng notifikasi: badge berisi jumlah yang belum dibaca, ketuk untuk membuka panel.
+  // Lonceng notifikasi
   Widget _lonceng() {
     return LencanaNotifikasi(
       child: Tooltip(
@@ -323,7 +384,7 @@ class _AdminShellState extends State<AdminShell> {
             child: SizedBox(
               width: 38,
               height: 38,
-              child: Icon(Icons.notifications_rounded, size: 19, color: AppColors.primaryBlue),
+              child: Icon(Icons.notifications_rounded, size: 20, color: AppColors.primaryBlue),
             ),
           ),
         ),
@@ -344,7 +405,7 @@ class _AdminShellState extends State<AdminShell> {
         final layar = MediaQuery.of(ctx).size;
         final lebar = layar.width - 32 < 400 ? layar.width - 32 : 400.0;
         final sisa = layar.height - _tinggiTopbar - 24;
-        final tinggi = sisa < 440 ? sisa : 440.0; // tidak setinggi layar, isi yang panjang di-scroll
+        final tinggi = sisa < 440 ? sisa : 440.0;
 
         return Align(
           alignment: Alignment.topRight,
@@ -393,6 +454,15 @@ class _AdminShellState extends State<AdminShell> {
                           } else if (n.untukEventAdmin) {
                             Navigator.pop(ctx);
                             _pilih(2);
+                          } else if (n.untukPenarikanAdmin) {
+                            Navigator.pop(ctx);
+                            _pilih(_halamanPenarikan);
+                          } else if (n.untukRefundAdmin) {
+                            Navigator.pop(ctx);
+                            _pilih(_halamanRefund);
+                          } else if (n.untukKembaliAdmin) {
+                            Navigator.pop(ctx);
+                            _pilih(1);
                           }
                         },
                       ),
@@ -416,7 +486,7 @@ class _AdminShellState extends State<AdminShell> {
         children: [
           Icon(ikon, size: 18, color: AppColors.textBody),
           const SizedBox(width: 10),
-          Text(teks, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+          Text(teks, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark)),
         ],
       ),
     );
@@ -494,7 +564,7 @@ class _AdminShellState extends State<AdminShell> {
             children: [
               Icon(Icons.logout_rounded, size: 18, color: adminMerah),
               SizedBox(width: 10),
-              Text('Keluar', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: adminMerah)),
+              Text('Keluar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: adminMerah)),
             ],
           ),
         ),
@@ -550,14 +620,14 @@ class _AdminShellState extends State<AdminShell> {
                   _menu[_index].$3,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   _menu[_index].$4,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, color: adminAbu),
+                  style: TextStyle(fontSize: 13, color: adminAbu),
                 ),
               ],
             ),
@@ -586,11 +656,19 @@ class _AdminShellState extends State<AdminShell> {
       const AdminKategoriScreen(),
       const AdminPenggunaScreen(),
       const AdminLaporanScreen(),
+      const AdminPenarikanScreen(),
+      const AdminRefundScreen(),
       AdminProfilScreen(onProfilDiubah: () => setState(() {})),
     ];
 
-    return LayoutBuilder(
+    return Title(
+      title: '${_menu[_index].$3} - EventIn Admin',
+      color: _sidebarNavy,
+      child: LayoutBuilder(
       builder: (context, c) {
+        // Tunggu sampai ukuran jendela wajar.
+        if (c.maxWidth < 220 || c.maxHeight < 220) return ColoredBox(color: _latar);
+
         final lebar = c.maxWidth >= 900;
         final isi = Align(
           alignment: Alignment.topLeft,
@@ -601,8 +679,7 @@ class _AdminShellState extends State<AdminShell> {
         );
 
         if (lebar) {
-          // Latar digambar di luar Scaffold: Scaffold memudarkan warnanya 200 ms saat tema berganti,
-          // sehingga terlihat "lintasan putih" sebelum benar-benar gelap.
+          // Latar di luar Scaffold supaya tidak ada kilatan putih saat ganti tema.
           return ColoredBox(
             color: _latar,
             child: Scaffold(
@@ -631,12 +708,12 @@ class _AdminShellState extends State<AdminShell> {
           backgroundColor: Colors.transparent,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
-            flexibleSpace: ColoredBox(color: AppColors.surface),
+            flexibleSpace: SizedBox.expand(child: ColoredBox(color: AppColors.surface)),
             foregroundColor: AppColors.textDark,
             elevation: 0,
             scrolledUnderElevation: 0,
             shape: Border(bottom: BorderSide(color: adminGaris)),
-            title: Text(_menu[_index].$3, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            title: Text(_menu[_index].$3, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark)),
             actions: [
               const Center(child: AdminTombolTema()),
               const SizedBox(width: 10),
@@ -657,60 +734,7 @@ class _AdminShellState extends State<AdminShell> {
           ),
         );
       },
-    );
-  }
-}
-
-// Lencana oranye berisi angka yang berdenyut pelan selama ada yang menunggu.
-// Kosong kalau angkanya 0, dan tidak bergerak kalau pengguna mematikan animasi di perangkatnya.
-class _LencanaDenyut extends StatefulWidget {
-  final int jumlah;
-  final double ukuran;
-
-  const _LencanaDenyut({required this.jumlah, required this.ukuran});
-
-  @override
-  State<_LencanaDenyut> createState() => _LencanaDenyutState();
-}
-
-class _LencanaDenyutState extends State<_LencanaDenyut> with SingleTickerProviderStateMixin {
-  late final AnimationController _kontrol =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _kontrol.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.jumlah == 0) return const SizedBox.shrink();
-    final diam = MediaQuery.of(context).disableAnimations;
-
-    return AnimatedBuilder(
-      animation: _kontrol,
-      builder: (_, _) {
-        final t = diam ? 0.0 : Curves.easeInOut.transform(_kontrol.value);
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-          decoration: BoxDecoration(
-            color: _lencanaOranye,
-            borderRadius: BorderRadius.circular(99),
-            boxShadow: [
-              BoxShadow(
-                color: _lencanaOranye.withValues(alpha: 0.55 * (1 - t)),
-                blurRadius: 4 + 8 * t,
-                spreadRadius: 1 + 3 * t,
-              ),
-            ],
-          ),
-          child: Text(
-            '${widget.jumlah}',
-            style: TextStyle(fontSize: widget.ukuran, fontWeight: FontWeight.bold, color: Colors.white),
-          ),
-        );
-      },
+    ),
     );
   }
 }

@@ -5,14 +5,13 @@ import '../../models/event_model.dart' show formatTanggal;
 import '../../models/kategori_model.dart';
 import '../../services/event_service.dart';
 import '../../services/kategori_service.dart';
+import '../../utils/admin_alamat.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_text.dart';
 import '../../utils/event_categories.dart';
 import 'admin_widgets.dart';
 
-// Admin mengatur kategori yang bisa dipilih penyelenggara saat membuat event.
-// Kategori yang masih dipakai event tidak bisa dihapus; mengganti namanya ikut
-// memperbarui event yang memakainya.
+// Kategori yang masih dipakai event tidak bisa dihapus.
 class AdminKategoriScreen extends StatefulWidget {
   const AdminKategoriScreen({super.key});
 
@@ -24,6 +23,8 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   static const _daftarStatus = ['Semua', 'Dipakai event', 'Belum dipakai'];
+  // Nama tab di alamat (urutan sama dengan _daftarStatus): /event/kategori?status=belum-dipakai
+  static const _namaTab = ['semua', 'dipakai-event', 'belum-dipakai'];
 
   List<KategoriEvent> _data = [];
   String _status = 'Semua';
@@ -41,12 +42,27 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
   @override
   void initState() {
     super.initState();
+    final t = AdminAlamat.tabDari(JalurAdmin.kategori, _namaTab);
+    if (t > 0) _status = _daftarStatus[t];
+    AdminAlamat.sekarang.addListener(_alamatBerubah);
     _muat();
     _segarOtomatis = Timer.periodic(const Duration(seconds: 20), (_) => _muat(diam: true));
   }
 
+  // Alamat berubah dari browser (back, forward, tautan): tab mengikuti ?status=...
+  void _alamatBerubah() {
+    final t = AdminAlamat.tabDari(JalurAdmin.kategori, _namaTab);
+    if (t >= 0 && t != _daftarStatus.indexOf(_status) && mounted) {
+      setState(() {
+        _status = _daftarStatus[t];
+        _hal = 0;
+      });
+    }
+  }
+
   @override
   void dispose() {
+    AdminAlamat.sekarang.removeListener(_alamatBerubah);
     _segarOtomatis?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -63,7 +79,7 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
         _memuat = false;
       });
     } catch (e) {
-      if (diam || !mounted) return; // saat menyegarkan diam-diam, data lama dibiarkan
+      if (diam || !mounted) return;
       setState(() {
         _galat = '$e';
         _memuat = false;
@@ -81,8 +97,7 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
     if (mounted) adminPesan(context, pesan);
   }
 
-  // Daftar event yang memakai kategori ini, supaya admin tahu event mana yang membuatnya belum bisa dihapus.
-  // Dialog dipusatkan di area konten (di kanan sidebar), bukan di seluruh layar.
+  // Daftar event yang memakai kategori ini.
   void _lihat(KategoriEvent kategori) {
     Rect? area;
     final kotak = context.findRenderObject();
@@ -108,18 +123,14 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
 
     final yakin = await tampilDialogAdmin<bool>(
       context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AdminDialog(
+        ikon: Icons.delete_outline_rounded,
+        warna: AppColors.danger,
         title: const Text('Hapus kategori?'),
-        content: SizedBox(
-          width: 420,
-          child: Text('Kategori ${kategori.nama} dihapus dari daftar dan tidak bisa dipilih lagi untuk event baru.'),
-        ),
+        content: Text('Kategori ${kategori.nama} dihapus dari daftar dan tidak bisa dipilih lagi untuk event baru.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Hapus', style: TextStyle(color: AppColors.dangerDark)),
-          ),
+          adminTombolBatal(() => Navigator.pop(ctx, false)),
+          adminTombolUtama(() => Navigator.pop(ctx, true), 'Hapus', warna: AppColors.danger),
         ],
       ),
     );
@@ -129,7 +140,7 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
     try {
       await KategoriService.delete(kategori.id);
       await _muat();
-      if (mounted) adminPesan(context, 'Kategori ${kategori.nama} dihapus');
+      if (mounted) adminPesan(context, 'Kategori ${kategori.nama} dihapus', peringatan: true);
     } catch (e) {
       if (mounted) adminPesan(context, '$e', galat: true);
     } finally {
@@ -157,7 +168,7 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
   void _klikUrut(int i) {
     setState(() {
       if (_urut == i) {
-        // naik -> turun -> kembali ke urutan awal
+        // naik, turun, lalu kembali semula
         if (_naik) {
           _naik = false;
         } else {
@@ -205,7 +216,7 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
         ),
         Text('${k.jumlahEvent}', style: TextStyle(fontSize: 13, color: AppColors.textDark)),
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             AdminTombolAksi(
               label: 'Detail',
@@ -224,7 +235,6 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
               jenis: AdminAksi.redam,
               ikon: Icons.delete_outline_rounded,
               lebar: 84,
-              // Tombol mati selama permintaan ke server berjalan, supaya tidak terkirim dua kali.
               onTap: sibuk ? () {} : () => _hapus(k),
             ),
           ],
@@ -259,10 +269,13 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
         horizontal: horizontal,
         item: [for (final s in _daftarStatus) AdminStatusItem(s, _hitung(s))],
         terpilih: _daftarStatus.indexOf(_status),
-        onPilih: (i) => setState(() {
-          _status = _daftarStatus[i];
-          _hal = 0;
-        }),
+        onPilih: (i) {
+          setState(() {
+            _status = _daftarStatus[i];
+            _hal = 0;
+          });
+          AdminAlamat.setStatus(JalurAdmin.kategori, _namaTab, i);
+        },
       ),
       isi: AdminTabelBaru(
         atas: AdminBarisCari(
@@ -273,28 +286,63 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
             _cariAktif = _searchController.text.trim().toLowerCase();
             _hal = 0;
           }),
-          onReset: () => setState(() {
-            _searchController.clear();
-            _cariAktif = '';
-            _status = 'Semua';
-            _urut = null;
-            _naik = true;
-            _hal = 0;
-          }),
-          kanan: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AdminPilihPerHal(
-                nilai: _perHal,
-                onUbah: (v) => setState(() {
-                  _perHal = v;
-                  _hal = 0;
-                }),
-              ),
-              const SizedBox(width: 12),
-              AdminTombol(label: 'Tambah kategori', utama: true, onTap: _bukaForm),
-            ],
-          ),
+          onReset: () {
+            setState(() {
+              _searchController.clear();
+              _cariAktif = '';
+              _status = 'Semua';
+              _urut = null;
+              _naik = true;
+              _hal = 0;
+            });
+            AdminAlamat.setStatus(JalurAdmin.kategori, _namaTab, 0);
+          },
+          kanan: MediaQuery.sizeOf(context).width < 600
+              // HP: pilihan jumlah data di ujung kanan, tombol Tambah di baris sendiri selebar penuh.
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: AdminPilihPerHal(
+                        nilai: _perHal,
+                        onUbah: (v) => setState(() {
+                          _perHal = v;
+                          _hal = 0;
+                        }),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 40,
+                      child: ElevatedButton.icon(
+                        onPressed: _bukaForm,
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('Tambah kategori', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryBlue,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AdminPilihPerHal(
+                      nilai: _perHal,
+                      onUbah: (v) => setState(() {
+                        _perHal = v;
+                        _hal = 0;
+                      }),
+                    ),
+                    const SizedBox(width: 12),
+                    AdminTombol(label: 'Tambah kategori', utama: true, onTap: _bukaForm),
+                  ],
+                ),
         ),
         urutKolom: _urut,
         urutNaik: _naik,
@@ -319,8 +367,7 @@ class _AdminKategoriScreenState extends State<AdminKategoriScreen> {
   }
 }
 
-// Dialog tambah atau ubah kategori: nama dan pilihan ikon. Kalau server menolak
-// (misalnya nama kembar), pesannya tampil di dialog dan isian tidak hilang.
+// Kalau server menolak, pesan tampil di dialog dan isian tidak hilang.
 class _DialogKategori extends StatefulWidget {
   final KategoriEvent? awal; // kosong = tambah baru
 
@@ -376,14 +423,14 @@ class _DialogKategoriState extends State<_DialogKategori> {
     final dipilih = _ikon == kunci;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       onTap: _menyimpan ? null : () => setState(() => _ikon = kunci),
       child: Container(
         width: 44,
         height: 44,
         decoration: BoxDecoration(
           color: dipilih ? AppColors.infoSoft : AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: dipilih ? AppColors.primaryBlue : AppColors.border,
             width: dipilih ? 1.6 : 1,
@@ -391,7 +438,7 @@ class _DialogKategoriState extends State<_DialogKategori> {
         ),
         child: Icon(
           ikonKategori[kunci],
-          size: 21,
+          size: 20,
           color: dipilih ? AppColors.primaryBlue : AppColors.textMuted,
         ),
       ),
@@ -402,7 +449,8 @@ class _DialogKategoriState extends State<_DialogKategori> {
   Widget build(BuildContext context) {
     final tambah = widget.awal == null;
 
-    return AlertDialog(
+    return AdminDialog(
+      ikon: tambah ? Icons.add_rounded : Icons.edit_outlined,
       title: Text(tambah ? 'Tambah kategori' : 'Ubah kategori'),
       content: SizedBox(
         width: 420,
@@ -419,7 +467,7 @@ class _DialogKategoriState extends State<_DialogKategori> {
                 enabled: !_menyimpan,
                 maxLength: 40,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(hintText: 'Contoh: Kuliner', counterText: ''),
+                decoration: const InputDecoration(hintText: 'Nama kategori', counterText: ''),
                 onSubmitted: (_) => _simpan(),
               ),
               const SizedBox(height: 16),
@@ -435,18 +483,14 @@ class _DialogKategoriState extends State<_DialogKategori> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _menyimpan ? null : () => Navigator.pop(context), child: const Text('Batal')),
-        TextButton(
-          onPressed: _menyimpan ? null : _simpan,
-          child: Text(_menyimpan ? 'Menyimpan...' : 'Simpan'),
-        ),
+        adminTombolBatal(_menyimpan ? null : () => Navigator.pop(context)),
+        adminTombolUtama(_menyimpan ? null : _simpan, _menyimpan ? 'Menyimpan...' : 'Simpan'),
       ],
     );
   }
 }
 
-// Detail kategori: tabel event yang memakai kategori ini, dari yang paling baru tanggalnya.
-// Dialog di tengah layar, 8 event per halaman supaya seluruh baris langsung terlihat tanpa menggulir.
+// 8 baris per halaman supaya tidak perlu scroll.
 class _DialogDetailKategori extends StatefulWidget {
   final KategoriEvent kategori;
   final Rect? area;
@@ -496,10 +540,10 @@ class _DialogDetailKategoriState extends State<_DialogDetailKategori> {
     }
   }
 
-  Widget _badgeStatus(String? status) {
+  Widget _badgeStatus(String? status, [Object? tanggal]) {
     switch (status) {
       case 'published':
-        return AdminBadge.hijau('Terbit');
+        return adminEventSudahLewat(tanggal) ? AdminBadge.abu('Selesai') : AdminBadge.hijau('Terbit');
       case 'pending':
         return AdminBadge.kuning('Menunggu');
       case 'rejected':
@@ -521,7 +565,7 @@ class _DialogDetailKategoriState extends State<_DialogDetailKategori> {
         Text('${e['judul']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.itemTitle),
         Text(tanggal == null ? '-' : formatTanggal(tanggal), style: AppText.small),
         Text('$penyelenggara', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.small),
-        _badgeStatus(e['status'] as String?),
+        _badgeStatus(e['status'] as String?, e['tanggal']),
       ],
     );
   }

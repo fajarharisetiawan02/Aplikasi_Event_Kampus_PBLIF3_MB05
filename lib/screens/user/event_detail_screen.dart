@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -13,6 +15,7 @@ import 'payment_screen.dart';
 import '../../widgets/event_image.dart';
 import '../../widgets/app_input.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/app_dialog.dart';
 
 class EventDetailScreen extends StatefulWidget {
   final EventModel event;
@@ -26,10 +29,36 @@ class EventDetailScreen extends StatefulWidget {
 class _EventDetailScreenState extends State<EventDetailScreen> {
   late EventModel _event = widget.event;
 
+  // Kuota dan status event dimuat ulang diam-diam supaya sisa tiket selalu mutakhir.
+  static const _jedaSegar = Duration(seconds: 20);
+  Timer? _segarOtomatis;
+  bool _sedangSegar = false;
+
   @override
   void initState() {
     super.initState();
     _refresh();
+    _segarOtomatis = Timer.periodic(_jedaSegar, (_) => _segarkanDiam());
+  }
+
+  @override
+  void dispose() {
+    _segarOtomatis?.cancel();
+    super.dispose();
+  }
+
+  // Pembaruan di latar: galat diabaikan dan data lama tetap tampil.
+  Future<void> _segarkanDiam() async {
+    if (_sedangSegar || !mounted) return;
+    _sedangSegar = true;
+    try {
+      final fresh = await EventService.getById(_event.id);
+      if (mounted) setState(() => _event = fresh);
+    } catch (_) {
+      // Diabaikan, dicoba lagi nanti.
+    } finally {
+      _sedangSegar = false;
+    }
   }
 
   Future<void> _refresh() async {
@@ -107,7 +136,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
                       decoration: BoxDecoration(
                         color: AppColors.background,
-                        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -117,7 +146,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                               _chip(event.kategori, AppColors.primaryBlue),
                               const SizedBox(width: 8),
                               _chip(
-                                event.isTiket ? 'Tiket' : (event.isTim ? 'Tim' : 'Daftar'),
+                                event.labelTipe,
                                 AppColors.textBody,
                               ),
                               if (event.isGratis && !event.punyaJenis) ...[
@@ -264,14 +293,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             padding: const EdgeInsets.only(bottom: 10),
             child: InkWell(
               onTap: terkunci || j.habis ? null : () => onPilih(j),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               child: Opacity(
                 opacity: j.habis ? 0.55 : 1,
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: terpilih?.id == j.id ? AppColors.primaryBlue.withValues(alpha: 0.08) : AppColors.surface,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: terpilih?.id == j.id ? AppColors.primaryBlue : AppColors.border,
                       width: terpilih?.id == j.id ? 1.6 : 1,
@@ -344,7 +373,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   void _pesan(String teks) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
+    tampilPesan(context, teks);
   }
 
   Future<void> _chatWhatsApp() async {
@@ -377,7 +406,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.phone_outlined, size: 19, color: AppColors.primaryBlue),
+              Icon(Icons.phone_outlined, size: 20, color: AppColors.primaryBlue),
               const SizedBox(width: 12),
               Text('Narahubung', style: AppText.small),
               const SizedBox(width: 12),
@@ -413,7 +442,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
                     label: const Text('Chat WhatsApp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF25D366),
+                      backgroundColor: AppColors.whatsapp,
                       foregroundColor: Colors.white,
                       minimumSize: const Size(0, 38),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -444,7 +473,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 19, color: AppColors.primaryBlue),
+          Icon(icon, size: 20, color: AppColors.primaryBlue),
           const SizedBox(width: 12),
           Text(label, style: AppText.small),
           const SizedBox(width: 12),
@@ -505,9 +534,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   Future<void> _openRegisterSheet() async {
     if (AuthService.currentUser == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Silakan masuk dulu untuk melanjutkan.')),
-      );
+      tampilPesan(context, 'Silakan masuk dulu untuk melanjutkan.', peringatan: true);
       return;
     }
 
@@ -572,7 +599,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     _pakaiTiket
                         ? 'Satu akun hanya dapat memesan satu tiket untuk event ini.'
                         : (_tim
-                            ? 'Kamu mendaftar sebagai perwakilan tim. Satu akun hanya dapat mendaftarkan satu tim.'
+                            ? 'Anda mendaftar sebagai perwakilan tim. Satu akun hanya dapat mendaftarkan satu tim.'
                             : 'Satu akun hanya dapat mendaftar satu kali untuk event ini.'),
                     style: TextStyle(fontSize: 13, color: AppColors.textBody),
                   ),
@@ -597,7 +624,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       enabled: !loading,
                       textCapitalization: TextCapitalization.words,
                       maxLength: 60,
-                      decoration: _isian('Contoh: Garuda FC', icon: Icons.groups_2_outlined),
+                      decoration: _isian('Tulis nama tim', icon: Icons.groups_2_outlined),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -675,7 +702,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         Expanded(
                           child: Text(
                             total == 0
-                                ? (_tim ? 'Event ini gratis. Tim langsung terdaftar.' : 'Event ini gratis. Tiketmu langsung aktif.')
+                                ? (_tim ? 'Event ini gratis. Tim langsung terdaftar.' : 'Event ini gratis. Tiket langsung aktif.')
                                 : (_tim
                                     ? 'Bayar lewat e-wallet atau m-banking dengan scan QRIS. Tim terdaftar otomatis setelah pembayaran terdeteksi.'
                                     : 'Bayar lewat e-wallet atau m-banking dengan scan QRIS. Tiket aktif otomatis setelah pembayaran terdeteksi.'),
@@ -764,8 +791,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       ),
     );
 
-    // Jangan dibuang langsung: sheet masih menjalankan animasi tutup dan TextField-nya
-    // masih memakai controller ini. Tunggu sampai animasi selesai.
+    // Tunggu animasi tutup selesai, controller masih dipakai.
     Future.delayed(const Duration(milliseconds: 500), () {
       for (final c in semuaController) {
         c.dispose();
@@ -803,22 +829,20 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
     final lihatTiket = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        icon: Icon(Icons.check_circle_rounded, size: 52, color: AppColors.success),
+      builder: (dialogContext) => DialogKartu(
+        ikon: aktif ? Icons.check_circle_outline_rounded : Icons.schedule_rounded,
+        warna: aktif ? AppColors.success : AppColors.warningDark,
         title: Text(_judulSukses),
         content: Text(
           aktif
               ? (_tim
-                  ? 'Timmu sudah terdaftar. Tunjukkan QR ke panitia saat tim hadir.'
-                  : 'Tiketmu sudah aktif. Tunjukkan QR tiket ke panitia saat masuk acara.')
-              : 'Silakan selesaikan pembayaran ${ticket.totalLabel}. Pendaftaran aktif setelah pembayaranmu dikonfirmasi.',
-          textAlign: TextAlign.center,
+                  ? 'Tim sudah terdaftar. Tunjukkan QR ke panitia saat tim hadir.'
+                  : 'Tiket sudah aktif. Tunjukkan QR tiket ke panitia saat masuk acara.')
+              : 'Silakan selesaikan pembayaran ${ticket.totalLabel}. Pendaftaran aktif setelah pembayaran dikonfirmasi.',
         ),
-        actionsAlignment: MainAxisAlignment.center,
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Tutup')),
-          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Lihat Tiket')),
+          tombolBatal(() => Navigator.pop(dialogContext, false), label: 'Tutup'),
+          tombolUtama(() => Navigator.pop(dialogContext, true), 'Lihat Tiket'),
         ],
       ),
     );

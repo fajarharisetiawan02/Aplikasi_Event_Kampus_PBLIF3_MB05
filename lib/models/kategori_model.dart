@@ -2,7 +2,7 @@
 class KategoriEvent {
   final int id;
   final String nama;
-  final String ikon; // kunci ikon, diubah ke ikon Material lewat ikonKategoriDari()
+  final String ikon;
   final int jumlahEvent; // hanya terisi di daftar admin
 
   const KategoriEvent({

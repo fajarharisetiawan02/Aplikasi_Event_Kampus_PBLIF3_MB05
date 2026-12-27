@@ -102,21 +102,35 @@ class PesertaPenyelenggaraTest extends TestCase
         $this->getJson("/api/events/{$event->id}/participants")->assertForbidden();
     }
 
-    public function test_penyelenggara_menandai_lunas_lalu_hadir(): void
+    public function test_penyelenggara_tidak_bisa_menandai_lunas_tapi_bisa_check_in(): void
     {
         $eo = $this->akun('eo@kampus.ac.id', ['user', 'event_organizer']);
         $event = $this->buatEvent($eo);
+        $event->forceFill(['tanggal' => \App\Support\Waktu::hariIni()->toDateString()])->save();
         $reg = $this->daftar($this->akun('mhs@kampus.ac.id', ['user']), $event, 'menunggu_pembayaran');
 
         Sanctum::actingAs($eo);
 
-        $this->putJson("/api/tickets/{$reg->id}/status", ['status' => 'lunas'])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'lunas');
+        $this->putJson("/api/tickets/{$reg->id}/status", ['status' => 'lunas'])->assertStatus(422);
+        $this->assertSame('menunggu_pembayaran', $reg->fresh()->status);
+
+        $reg->update(['status' => 'lunas']);
 
         $this->putJson("/api/tickets/{$reg->id}/status", ['status' => 'hadir'])
             ->assertOk()
             ->assertJsonPath('data.status', 'hadir');
+    }
+
+    public function test_check_in_manual_ditolak_di_luar_hari_event(): void
+    {
+        $eo = $this->akun('eo@kampus.ac.id', ['user', 'event_organizer']);
+        $event = $this->buatEvent($eo);
+        $reg = $this->daftar($this->akun('mhs@kampus.ac.id', ['user']), $event, 'lunas');
+
+        Sanctum::actingAs($eo);
+
+        $this->putJson("/api/tickets/{$reg->id}/status", ['status' => 'hadir'])->assertStatus(422);
+        $this->assertSame('lunas', $reg->fresh()->status);
     }
 
     public function test_check_in_ditolak_kalau_belum_lunas(): void

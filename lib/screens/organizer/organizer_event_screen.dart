@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../models/event_model.dart';
 import '../../utils/app_colors.dart';
@@ -9,6 +11,7 @@ import '../../widgets/state_views.dart';
 import 'organizer_event_detail_screen.dart';
 import 'organizer_event_form_screen.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/app_dialog.dart';
 
 // Tab Event penyelenggara: daftar event miliknya + tempat membuat event baru.
 class OrganizerEventScreen extends StatefulWidget {
@@ -24,10 +27,28 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
   bool _memuat = true;
   String? _galat;
 
+  // Status event (menunggu, terbit, ditolak) dimuat ulang diam-diam setiap 20 detik.
+  static const _jedaSegar = Duration(seconds: 20);
+  Timer? _segarOtomatis;
+  bool _sedangSegar = false;
+
   @override
   void initState() {
     super.initState();
     _muat();
+    _segarOtomatis = Timer.periodic(_jedaSegar, (_) => _segarkanDiam());
+  }
+
+  Future<void> _segarkanDiam() async {
+    if (_sedangSegar || _memuat || !mounted) return;
+    _sedangSegar = true;
+    try {
+      await muatEventSaya();
+    } catch (_) {
+      // Diabaikan, dicoba lagi nanti.
+    } finally {
+      _sedangSegar = false;
+    }
   }
 
   Future<void> _muat() async {
@@ -43,14 +64,14 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
 
   @override
   void dispose() {
+    _segarOtomatis?.cancel();
     _cari.dispose();
     super.dispose();
   }
 
-  void _pesan(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
-    );
+  void _pesan(String text, {bool galat = false, bool peringatan = false}) {
+    if (!mounted) return;
+    tampilPesan(context, text, galat: galat, peringatan: peringatan);
   }
 
   Future<void> _buka(OrganizerEvent? event) async {
@@ -78,28 +99,20 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
   }
 
   Future<void> _hapus(OrganizerEvent e) async {
-    final ya = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        title: const Text('Hapus event'),
-        content: Text('Event "${e.judul}" akan dihapus. Lanjutkan?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Hapus', style: TextStyle(color: AppColors.danger)),
-          ),
-        ],
-      ),
+    final ya = await tampilKonfirmasi(
+      context,
+      judul: 'Hapus event?',
+      isi: 'Event "${e.judul}" akan dihapus. Lanjutkan?',
+      ikon: Icons.delete_outline_rounded,
+      warna: AppColors.danger,
+      labelYa: 'Hapus',
     );
     if (ya == true) {
       try {
         await hapusEvent(e.id);
-        _pesan('Event dihapus');
+        _pesan('Event dihapus', peringatan: true);
       } catch (err) {
-        _pesan('$err');
+        _pesan('$err', galat: true);
       }
     }
   }
@@ -110,7 +123,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -137,13 +150,25 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                     await simpanEvent(e.copyWith(status: StatusEvent.menunggu));
                     _pesan('Event diajukan, menunggu persetujuan admin');
                   } catch (err) {
-                    _pesan('$err');
+                    _pesan('$err', galat: true);
                   }
                 }),
-              _menuItem(Icons.delete_outline_rounded, 'Hapus event', AppColors.danger, () {
-                Navigator.pop(ctx);
-                _hapus(e);
-              }),
+              // Event yang sudah punya peserta disimpan sebagai riwayat.
+              if (e.terjual == 0)
+                _menuItem(Icons.delete_outline_rounded, 'Hapus event', AppColors.danger, () {
+                  Navigator.pop(ctx);
+                  _hapus(e);
+                })
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    e.status == StatusEvent.terbit
+                        ? 'Event sudah punya peserta. Kalau batal diadakan, hubungi admin.'
+                        : 'Event sudah punya peserta, jadi tidak bisa dihapus.',
+                    style: AppText.tiny,
+                  ),
+                ),
             ],
           ),
         ),
@@ -254,7 +279,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
       child: EmptyState(
         icon: Icons.event_busy_outlined,
         title: belumAdaEvent ? 'Belum ada event' : 'Event tidak ditemukan',
-        subtitle: belumAdaEvent ? 'Mulai dengan membuat event pertamamu.' : 'Coba kata kunci atau filter lain.',
+        subtitle: belumAdaEvent ? 'Mulai dengan membuat event pertama.' : 'Coba kata kunci atau filter lain.',
       ),
     );
   }
@@ -334,7 +359,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                         const SizedBox(height: 5),
                         Row(
                           children: [
-                            Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textMuted),
+                            Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.textMuted),
                             const SizedBox(width: 5),
                             Text(
                               tanggalEvent(e.tanggal),
@@ -345,7 +370,7 @@ class _OrganizerEventScreenState extends State<OrganizerEventScreen> {
                         const SizedBox(height: 3),
                         Row(
                           children: [
-                            Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
+                            Icon(Icons.location_on_outlined, size: 14, color: AppColors.textMuted),
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(

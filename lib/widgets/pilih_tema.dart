@@ -21,7 +21,7 @@ class PilihTema extends StatelessWidget {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: AppColors.surfaceMuted,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
@@ -65,16 +65,30 @@ class _TombolTema extends StatelessWidget {
         label: label,
         child: Material(
           color: terpilih ? AppColors.primaryBlue : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           child: InkWell(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             onTap: onTap,
             child: SizedBox(
-              height: 40,
-              child: Icon(
-                ikon,
-                size: 20,
-                color: terpilih ? Colors.white : AppColors.textMuted,
+              height: 54,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    ikon,
+                    size: 20,
+                    color: terpilih ? Colors.white : AppColors.textMuted,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    label == 'Ikuti sistem' ? 'Otomatis' : label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: terpilih ? FontWeight.w700 : FontWeight.w500,
+                      color: terpilih ? Colors.white : AppColors.textMuted,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

@@ -35,6 +35,11 @@ class Event extends Model
         return $this->belongsTo(User::class, 'organizer_id');
     }
 
+    public function panitia(): HasMany
+    {
+        return $this->hasMany(Panitia::class);
+    }
+
     // Jenis tiket (Reguler, VIP, ...). Kosong berarti event memakai satu harga dan satu kuota seperti biasa.
     public function jenisTiket(): HasMany
     {

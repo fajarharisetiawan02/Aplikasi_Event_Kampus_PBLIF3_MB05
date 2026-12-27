@@ -1,4 +1,5 @@
 import 'event_model.dart';
+import 'refund_model.dart';
 
 enum TicketStatus { menunggu, aktif, digunakan, kadaluarsa, dibatalkan }
 
@@ -11,6 +12,7 @@ class TicketModel {
   final String? jenis; // nama jenis tiket (Reguler, VIP, ...), kosong untuk event tanpa jenis tiket
   final String eventKategori; // dipakai untuk gambar pengganti kalau event tanpa banner
   final String eventDate;
+  final DateTime? eventTanggal; // tanggal event tanpa jam, dipakai untuk pengingat
   final String eventTime;
   final String eventLocation;
   final int jumlah;
@@ -21,6 +23,10 @@ class TicketModel {
   // Event dibatalkan admin: tiket yang sudah dibayar tetap tercatat, tetapi tidak bisa dipakai.
   final bool eventDibatalkan;
   final String? alasanBatal;
+
+  // Refund hanya untuk tiket QRIS yang sudah dibayar dari event yang dibatalkan.
+  final bool bisaRefund;
+  final Refund? refund;
 
   // Data pembayaran QRIS (hanya ada untuk metode "qris").
   final int? payAmount;
@@ -40,6 +46,7 @@ class TicketModel {
     this.eventKategori = '',
     this.jenis,
     required this.eventDate,
+    this.eventTanggal,
     required this.eventTime,
     required this.eventLocation,
     required this.jumlah,
@@ -48,6 +55,8 @@ class TicketModel {
     required this.status,
     this.eventDibatalkan = false,
     this.alasanBatal,
+    this.bisaRefund = false,
+    this.refund,
     this.payAmount,
     this.qris,
     this.expiresAt,
@@ -91,6 +100,7 @@ class TicketModel {
       eventKategori: event.kategori,
       jenis: json['jenis'] as String?,
       eventDate: event.tanggalLabel,
+      eventTanggal: event.tanggal,
       eventTime: event.waktu ?? '-',
       eventLocation: event.lokasi,
       jumlah: json['jumlah'] ?? 1,
@@ -99,6 +109,8 @@ class TicketModel {
       status: status,
       eventDibatalkan: eventDibatalkan,
       alasanBatal: (json['event'] as Map)['alasan_pembatalan'] as String?,
+      bisaRefund: json['bisa_refund'] == true,
+      refund: json['refund'] is Map ? Refund.fromJson(Map<String, dynamic>.from(json['refund'])) : null,
       payAmount: bayar?['pay_amount'] as int?,
       qris: bayar?['qris'] as String?,
       expiresAt: bayar?['expires_at'] == null ? null : DateTime.tryParse(bayar!['expires_at'] as String)?.toLocal(),
@@ -128,9 +140,24 @@ class TicketModel {
 
   bool get isTim => namaTim != null;
 
+  // "Hari ini" atau "Besok" untuk tiket aktif.
+  String? get pengingat {
+    final t = eventTanggal;
+    if (status != TicketStatus.aktif || t == null) return null;
+
+    final sekarang = DateTime.now();
+    final hariIni = DateTime(sekarang.year, sekarang.month, sekarang.day);
+    final hariEvent = DateTime(t.year, t.month, t.day);
+    final selisih = hariEvent.difference(hariIni).inDays;
+
+    if (selisih == 0) return 'Hari ini';
+    if (selisih == 1) return 'Besok';
+    return null;
+  }
+
   String get totalLabel => formatRupiah(totalHarga);
 
-  // Nominal yang harus dibayar lewat QRIS. Bisa berbeda beberapa rupiah dari harga tiket.
+  // Nominal QRIS bisa beda beberapa rupiah dari harga tiket.
   String get payAmountLabel => formatRupiah(payAmount ?? totalHarga);
 
   String get metodeLabel {

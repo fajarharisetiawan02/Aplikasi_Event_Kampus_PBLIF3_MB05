@@ -21,17 +21,8 @@ class EventImage extends StatelessWidget {
     this.kategori,
   });
 
-  // Warna ikon per kategori; kategori lain memakai biru aplikasi.
-  static const _warna = <String, Color>{
-    'Musik': Color(0xFF7C3AED),
-    'Olahraga': Color(0xFFEA580C),
-    'Seminar': Color(0xFF2563EB),
-    'Seni': Color(0xFFDB2777),
-    'Teknologi': Color(0xFF0891B2),
-  };
-
   Widget _placeholder() {
-    final warna = _warna[kategori] ?? AppColors.primaryBlue;
+    final warna = AppColors.warnaKategori(kategori);
     IconData ikon = Icons.event_rounded;
     for (final k in eventCategoryItems) {
       if (k['name'] == kategori) ikon = k['icon'] as IconData;
@@ -72,6 +63,17 @@ class EventImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+        // Selama gambar dimuat, tampilkan pengganti kategori; gambar muncul pelan-pelan setelah siap.
+        loadingBuilder: (context, child, progres) => progres == null ? child : _placeholder(),
+        frameBuilder: (context, child, frame, sinkron) {
+          if (sinkron) return child;
+          return AnimatedOpacity(
+            opacity: frame == null ? 0 : 1,
+            duration: const Duration(milliseconds: 250),
+            child: child,
+          );
+        },
         errorBuilder: (context, error, stackTrace) => _placeholder(),
       );
     }

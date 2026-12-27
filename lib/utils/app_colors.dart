@@ -1,34 +1,65 @@
 import 'package:flutter/material.dart';
 import 'app_palette.dart';
 
-// Semua warna aplikasi ada di sini. Layar tidak boleh menulis Color(0xFF...) sendiri.
-// Nilainya mengikuti palet yang aktif (terang atau gelap), jadi tidak bisa dipakai di dalam
-// ekspresi const. Nilai asli tiap warna ada di app_palette.dart.
+// Semua warna di sini, layar tidak menulis Color(0xFF...) sendiri. Ikut palet aktif, jadi tidak bisa
+// const.
 class AppColors {
-  static Color get primaryBlue => AppPalette.aktif.primaryBlue; // warna utama (logo EventIn)
-  static Color get lightBlue => AppPalette.aktif.lightBlue; // biru muda (logo)
-  static Color get accentYellow => AppPalette.aktif.accentYellow; // kuning aksen (logo)
-  static Color get accentOrange => AppPalette.aktif.accentOrange; // oranye aksen (logo)
-  static Color get background => AppPalette.aktif.background; // latar layar
-  static Color get surface => AppPalette.aktif.surface; // permukaan kartu, dialog, dan kolom isian
-  static Color get textDark => AppPalette.aktif.textDark; // teks utama
-  static Color get textBody => AppPalette.aktif.textBody; // isi paragraf
-  static Color get textMuted => AppPalette.aktif.textMuted; // keterangan, label
-  static Color get textHint => AppPalette.aktif.textHint; // hint, ikon redup
-  static Color get divider => AppPalette.aktif.divider; // bingkai kartu, pemisah
-  static Color get border => AppPalette.aktif.border; // garis kolom isian
-  static Color get surfaceMuted => AppPalette.aktif.surfaceMuted; // kotak abu muda
+  static Color get primaryBlue => AppPalette.aktif.primaryBlue;
+  static Color get lightBlue => AppPalette.aktif.lightBlue;
+  static Color get accentYellow => AppPalette.aktif.accentYellow;
+  static Color get accentOrange => AppPalette.aktif.accentOrange;
+  static Color get background => AppPalette.aktif.background;
+  static Color get surface => AppPalette.aktif.surface;
+  static Color get textDark => AppPalette.aktif.textDark;
+  static Color get textBody => AppPalette.aktif.textBody;
+  static Color get textMuted => AppPalette.aktif.textMuted;
+  static Color get textHint => AppPalette.aktif.textHint;
+  static Color get divider => AppPalette.aktif.divider;
+  static Color get border => AppPalette.aktif.border;
+  static Color get surfaceMuted => AppPalette.aktif.surfaceMuted;
   static Color get iconSoft => AppPalette.aktif.iconSoft; // ikon besar di tampilan kosong
-  static Color get danger => AppPalette.aktif.danger; // merah
-  static Color get dangerDark => AppPalette.aktif.dangerDark; // merah tua
-  static Color get dangerSoft => AppPalette.aktif.dangerSoft; // latar merah muda
-  static Color get success => AppPalette.aktif.success; // hijau
-  static Color get successDark => AppPalette.aktif.successDark; // hijau tua
-  static Color get successSoft => AppPalette.aktif.successSoft; // latar hijau muda
-  static Color get warningDark => AppPalette.aktif.warningDark; // oranye tua
-  static Color get warningSoft => AppPalette.aktif.warningSoft; // latar kuning muda
-  static Color get infoSoft => AppPalette.aktif.infoSoft; // latar biru muda
+  static Color get danger => AppPalette.aktif.danger;
+  static Color get dangerDark => AppPalette.aktif.dangerDark;
+  static Color get dangerSoft => AppPalette.aktif.dangerSoft;
+  static Color get success => AppPalette.aktif.success;
+  static Color get successDark => AppPalette.aktif.successDark;
+  static Color get successSoft => AppPalette.aktif.successSoft;
+  static Color get warningDark => AppPalette.aktif.warningDark;
+  static Color get warningSoft => AppPalette.aktif.warningSoft;
+  static Color get infoSoft => AppPalette.aktif.infoSoft;
   static Color get shadow => AppPalette.aktif.shadow; // bayangan kartu
+
+  // Warna pelengkap untuk ikon statistik, kategori, dan peran. Di mode gelap dibuat lebih terang agar terbaca.
+  static Color get ungu => modeGelap ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
+  static Color get tosca => modeGelap ? const Color(0xFF22D3EE) : const Color(0xFF0891B2);
+  static Color get jinggaTua => modeGelap ? const Color(0xFFFB923C) : const Color(0xFFEA580C);
+  static Color get merahMuda => modeGelap ? const Color(0xFFF472B6) : const Color(0xFFDB2777);
+
+  // Awal gradasi biru pada kepala beranda, kartu saldo, dan avatar penyelenggara (ujung lainnya primaryBlue).
+  static Color get biruTua => modeGelap ? const Color(0xFF2563EB) : const Color(0xFF1D4ED8);
+
+  // Teks pendamping di atas latar biru; sama di kedua mode.
+  static const Color biruPucat = Color(0xFFDBEAFE);
+
+  // Warna merek dan penanda yang tidak boleh berubah antar mode.
+  static const Color whatsapp = Color(0xFF25D366);
+  static const Color merahLencana = Color(0xFFEF4444);
+
+  // Warna ikon tiap kategori; kategori lain memakai biru utama. Dipakai di gambar event dan grafik admin.
+  static Color warnaKategori(String? nama) {
+    switch (nama) {
+      case 'Musik':
+        return ungu;
+      case 'Olahraga':
+        return jinggaTua;
+      case 'Seni':
+        return merahMuda;
+      case 'Teknologi':
+        return tosca;
+      default:
+        return primaryBlue;
+    }
+  }
 
   // True kalau mode gelap sedang aktif. Dipakai untuk memilih logo yang tulisannya putih.
   static bool get modeGelap => identical(AppPalette.aktif, AppPalette.gelap);

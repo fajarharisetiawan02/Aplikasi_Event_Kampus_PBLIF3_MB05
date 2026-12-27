@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Wajib untuk APK rilis agar bisa tersambung ke server. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Simpan gambar QRIS ke galeri di Android 9 ke bawah. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
     <application
         android:label="EventIn"
         android:name="${applicationName}"

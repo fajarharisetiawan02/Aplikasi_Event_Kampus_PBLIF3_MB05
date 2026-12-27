@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../models/penarikan_model.dart';
 import '../../services/auth_service.dart';
 import '../../utils/admin_store.dart';
+import '../../utils/admin_alamat.dart';
 import '../../utils/app_colors.dart';
 import 'admin_widgets.dart';
 import '../../utils/app_text.dart';
@@ -15,14 +18,36 @@ class AdminPengajuanScreen extends StatefulWidget {
 class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
   final _cari = TextEditingController();
   String _cariAktif = ''; // kata pencarian yang sudah diterapkan (tombol Filter atau Enter)
-  int _tab = 0; // 0 semua, 1 menunggu, 2 disetujui, 3 ditolak, 4 dicabut (awalnya Semua)
+  int _tab = 0; // 0 semua, 1 menunggu, 2 disetujui, 3 ditolak, 4 dicabut, 5 minta kembali jadi mahasiswa
+  // Nama tab di alamat: /penyelenggara/pengajuan?status=menunggu
+  static const _namaTab = ['semua', 'menunggu', 'disetujui', 'ditolak', 'dicabut', 'kembali-jadi-mahasiswa'];
   int _hal = 0;
   int _perHal = 10;
   int? _urut; // nomor kolom yang dipakai untuk mengurutkan
   bool _naik = true;
 
   @override
+  void initState() {
+    super.initState();
+    final t = AdminAlamat.tabDari(JalurAdmin.pengajuan, _namaTab);
+    if (t > 0) _tab = t;
+    AdminAlamat.sekarang.addListener(_alamatBerubah);
+  }
+
+  // Alamat berubah dari browser (back, forward, tautan): tab mengikuti ?status=...
+  void _alamatBerubah() {
+    final t = AdminAlamat.tabDari(JalurAdmin.pengajuan, _namaTab);
+    if (t >= 0 && t != _tab && mounted) {
+      setState(() {
+        _tab = t;
+        _hal = 0;
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    AdminAlamat.sekarang.removeListener(_alamatBerubah);
     _cari.dispose();
     super.dispose();
   }
@@ -37,6 +62,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
         2 => p.status == StatusPengajuan.disetujui,
         3 => p.status == StatusPengajuan.ditolak,
         4 => p.status == StatusPengajuan.dicabut,
+        5 => p.permintaanKembali != null,
         _ => true,
       };
       final cocokCari = q.isEmpty ||
@@ -57,50 +83,87 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
     }
   }
 
-  // Dialog alasan (wajib, minimal 3 karakter). Mengembalikan null kalau dibatalkan.
-  Future<String?> _tanyaAlasan(String judul, String isi, String tombol) {
+  // Dialog alasan wajib (min. 3 karakter), null kalau batal.
+  Future<String?> _tanyaAlasan(String judul, String isi, String tombol, {Widget? tambahan, bool bisa = true}) {
     final c = TextEditingController();
     String? galat;
     return tampilDialogAdmin<String>(
       context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
+        builder: (ctx, setD) => AdminDialog(
+          ikon: Icons.block_rounded,
+          warna: AppColors.danger,
           title: Text(judul),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(isi, style: const TextStyle(fontSize: 13)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(isi),
+              if (tambahan != null) ...[
                 const SizedBox(height: 12),
-                TextField(
-                  controller: c,
-                  maxLines: 3,
-                  maxLength: 500,
-                  decoration: InputDecoration(
-                    hintText: 'Tulis alasannya (dilihat oleh pemohon)',
-                    errorText: galat,
-                  ),
-                ),
+                tambahan,
               ],
-            ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: c,
+                maxLines: 3,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  hintText: 'Tulis alasannya (dilihat oleh pemohon)',
+                  errorText: galat,
+                ),
+              ),
+            ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-            TextButton(
-              onPressed: () {
-                if (c.text.trim().length < 3) {
-                  setD(() => galat = 'Alasan minimal 3 karakter');
-                  return;
-                }
-                Navigator.pop(ctx, c.text.trim());
-              },
-              child: Text(tombol, style: TextStyle(color: AppColors.dangerDark)),
+            adminTombolBatal(() => Navigator.pop(ctx)),
+            adminTombolUtama(
+              !bisa
+                  ? null
+                  : () {
+                      if (c.text.trim().length < 3) {
+                        setD(() => galat = 'Alasan minimal 3 karakter');
+                        return;
+                      }
+                      Navigator.pop(ctx, c.text.trim());
+                    },
+              tombol,
+              warna: AppColors.danger,
             ),
           ],
         ),
       ),
+    );
+  }
+
+  // Ringkasan yang menghalangi pencabutan: event yang belum selesai dan saldo yang belum ditarik.
+  Widget _ringkasanCabut(Pengajuan p) {
+    final baris = [
+      (p.eventBerjalan == 0, p.eventBerjalan == 0 ? 'Tidak ada event yang belum selesai' : '${p.eventBerjalan} event belum selesai'),
+      (p.saldo == 0, p.saldo == 0 ? 'Tidak ada saldo yang belum ditarik' : 'Saldo ${rupiahPenuh(p.saldo)} belum ditarik'),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final b in baris)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              children: [
+                Icon(
+                  b.$1 ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+                  size: 18,
+                  color: b.$1 ? AppColors.success : AppColors.accentOrange,
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text(b.$2, style: AppText.subtitle)),
+              ],
+            ),
+          ),
+        if (!p.bisaDicabut)
+          Text('Selesaikan event dan penarikan saldo terlebih dahulu.', style: AppText.caption),
+      ],
     );
   }
 
@@ -119,9 +182,40 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
       'Cabut peran penyelenggara?',
       '${p.nama} kembali menjadi mahasiswa biasa, dan akun panitia dari event miliknya dinonaktifkan.',
       'Cabut',
+      tambahan: _ringkasanCabut(p),
+      bisa: p.bisaDicabut,
     );
     if (alasan == null) return;
     await _jalankan(() => cabutPengajuan(p.id, alasan), 'Peran ${p.nama} dicabut');
+  }
+
+  // Permintaan penyelenggara untuk kembali jadi mahasiswa.
+  Future<void> _setujuiKembali(Pengajuan p) async {
+    final minta = p.permintaanKembali!;
+    if (!p.bisaDicabut) {
+      adminPesan(context, '${p.nama} masih punya event atau saldo yang belum selesai.', peringatan: true);
+      return;
+    }
+    await _jalankan(() => setujuiKembaliMahasiswa(minta.id), '${p.nama} kembali menjadi mahasiswa');
+  }
+
+  Future<void> _tolakKembali(Pengajuan p) async {
+    final minta = p.permintaanKembali!;
+    final alasan = await _tanyaAlasan(
+      'Tolak permintaan?',
+      'Permintaan ${p.nama} untuk kembali menjadi mahasiswa akan ditolak.',
+      'Tolak',
+    );
+    if (alasan == null) return;
+    await _jalankan(() => tolakKembaliMahasiswa(minta.id, alasan), 'Permintaan ${p.nama} ditolak');
+  }
+
+  bool _adalahPdf(String url) => url.toLowerCase().split('?').first.endsWith('.pdf');
+
+  // PDF tidak bisa ditampilkan sebagai gambar, jadi dibuka di tab atau aplikasi baru.
+  Future<void> _bukaPdf(String url) async {
+    final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (!ok && mounted) adminPesan(context, 'PDF tidak bisa dibuka. Coba lagi.', galat: true);
   }
 
   // Bukti dibuka besar; bisa dicubit atau digeser untuk memeriksa detailnya.
@@ -141,6 +235,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
               child: Image.network(
                 url,
                 fit: BoxFit.contain,
+                webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                 errorBuilder: (_, _, _) => const Padding(
                   padding: EdgeInsets.all(40),
                   child: Text('Gambar bukti tidak bisa dimuat.', style: TextStyle(color: Colors.white)),
@@ -195,6 +290,24 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
               },
             ),
           ],
+          if (p.permintaanKembali != null) ...[
+            AdminTombolAksi(
+              label: 'Tolak',
+              jenis: AdminAksi.tolak,
+              onTap: () {
+                Navigator.pop(ctx);
+                _tolakKembali(p);
+              },
+            ),
+            AdminTombolAksi(
+              label: 'Setujui',
+              jenis: AdminAksi.setujui,
+              onTap: () {
+                Navigator.pop(ctx);
+                _setujuiKembali(p);
+              },
+            ),
+          ],
           if (p.status == StatusPengajuan.disetujui)
             AdminTombolAksi(
               label: 'Cabut',
@@ -219,6 +332,13 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
             padding: const EdgeInsets.only(left: 26),
             child: Text('Diajukan ${p.tanggal}', style: AppText.small),
           ),
+          if (p.permintaanKembali != null) ...[
+            const SizedBox(height: 14),
+            AdminKotakAlasan(
+              judul: 'Ingin kembali jadi mahasiswa (${p.permintaanKembali!.tanggal})',
+              isi: p.permintaanKembali!.alasan,
+            ),
+          ],
           if (alasan.isNotEmpty) ...[
             const SizedBox(height: 14),
             AdminKotakAlasan(
@@ -232,8 +352,12 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
               Icon(Icons.attach_file_rounded, size: 16, color: AppColors.textMuted),
               const SizedBox(width: 6),
               Text('Bukti pendukung', style: AppText.label),
-              const Spacer(),
-              if (p.buktiUrl != null) Text('Klik gambar untuk memperbesar', style: AppText.tiny),
+              const SizedBox(width: 8),
+              Expanded(
+                child: p.buktiUrl != null && !_adalahPdf(p.buktiUrl!)
+                    ? Text('Klik gambar untuk memperbesar', textAlign: TextAlign.end, style: AppText.tiny)
+                    : const SizedBox.shrink(),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -254,6 +378,38 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                 ],
               ),
             )
+          else if (_adalahPdf(p.buktiUrl!))
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: adminGaris),
+              ),
+              // Di dialog yang sempit, tombol turun ke bawah supaya tulisannya tidak terjepit.
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final ikon = Icon(Icons.picture_as_pdf_rounded, size: 28, color: AppColors.iconSoft);
+                  final teks = Expanded(child: Text('Bukti berupa dokumen PDF.', style: AppText.small));
+                  final tombol = OutlinedButton.icon(
+                    onPressed: () => _bukaPdf(p.buktiUrl!),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: const Text('Buka PDF'),
+                  );
+                  if (c.maxWidth >= 360) {
+                    return Row(children: [ikon, const SizedBox(width: 12), teks, tombol]);
+                  }
+                  return Column(
+                    children: [
+                      Row(children: [ikon, const SizedBox(width: 12), teks]),
+                      const SizedBox(height: 10),
+                      SizedBox(width: double.infinity, child: tombol),
+                    ],
+                  );
+                },
+              ),
+            )
           else
             MouseRegion(
               cursor: SystemMouseCursors.zoomIn,
@@ -271,6 +427,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                   child: Image.network(
                     p.buktiUrl!,
                     fit: BoxFit.contain,
+                    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                     errorBuilder: (_, _, _) => Padding(
                       padding: EdgeInsets.all(26),
                       child: Text('Gambar bukti tidak bisa dimuat.', style: AppText.small),
@@ -288,7 +445,6 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
   void _klikUrut(int i) {
     setState(() {
       if (_urut == i) {
-        // naik -> turun -> kembali ke urutan awal
         if (_naik) {
           _naik = false;
         } else {
@@ -347,6 +503,14 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
           AdminTombolAksi(label: 'Tolak', jenis: AdminAksi.tolak, onTap: () => _tolak(p)),
         ];
       case StatusPengajuan.disetujui:
+        // Penyelenggara yang meminta kembali jadi mahasiswa: keputusan langsung di baris.
+        if (p.permintaanKembali != null && _tab == 5) {
+          return [
+            detail,
+            AdminTombolAksi(label: 'Setujui', jenis: AdminAksi.setujui, onTap: () => _setujuiKembali(p)),
+            AdminTombolAksi(label: 'Tolak', jenis: AdminAksi.tolak, onTap: () => _tolakKembali(p)),
+          ];
+        }
         return [
           detail,
           AdminTombolAksi(label: 'Cabut', jenis: AdminAksi.tolak, ikon: Icons.block_rounded, onTap: () => _cabut(p)),
@@ -409,12 +573,16 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                   AdminStatusItem('Disetujui', _hitung(data, StatusPengajuan.disetujui)),
                   AdminStatusItem('Ditolak', _hitung(data, StatusPengajuan.ditolak)),
                   AdminStatusItem('Dicabut', _hitung(data, StatusPengajuan.dicabut)),
+                  AdminStatusItem('Kembali mahasiswa', data.where((p) => p.permintaanKembali != null).length, sorot: true),
                 ],
                 terpilih: _tab,
-                onPilih: (i) => setState(() {
-                  _tab = i;
-                  _hal = 0;
-                }),
+                onPilih: (i) {
+                  setState(() {
+                    _tab = i;
+                    _hal = 0;
+                  });
+                  AdminAlamat.setStatus(JalurAdmin.pengajuan, _namaTab, i);
+                },
               ),
               isi: AdminTabelBaru(
                 atas: AdminBarisCari(
@@ -425,14 +593,17 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                     _cariAktif = _cari.text.trim().toLowerCase();
                     _hal = 0;
                   }),
-                  onReset: () => setState(() {
-                    _cari.clear();
-                    _cariAktif = '';
-                    _tab = 0;
-                    _urut = null;
-                    _naik = true;
-                    _hal = 0;
-                  }),
+                  onReset: () {
+                    setState(() {
+                      _cari.clear();
+                      _cariAktif = '';
+                      _tab = 0;
+                      _urut = null;
+                      _naik = true;
+                      _hal = 0;
+                    });
+                    AdminAlamat.setStatus(JalurAdmin.pengajuan, _namaTab, 0);
+                  },
                   kanan: AdminPilihPerHal(
                     nilai: _perHal,
                     onUbah: (v) => setState(() {
@@ -466,7 +637,7 @@ class _AdminPengajuanScreenState extends State<AdminPengajuanScreen> {
                       ],
                     ),
                 ],
-                kosong: 'Tidak ada pengajuan.',
+                kosong: pengajuanDimuat ? 'Tidak ada pengajuan.' : 'Memuat...',
                 info: AdminInfoJumlah(
                   mulai: semua.isEmpty ? 0 : hal * _perHal + 1,
                   sampai: hal * _perHal + tampil.length,

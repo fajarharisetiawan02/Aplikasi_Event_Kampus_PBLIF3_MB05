@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../services/auth_service.dart';
 import '../../services/pengajuan_service.dart';
@@ -6,10 +7,13 @@ import '../../utils/app_colors.dart';
 import '../../widgets/app_input.dart';
 import '../../utils/app_text.dart';
 
-// Form pengajuan menjadi penyelenggara. Data diri diambil dari akun, jadi hanya perlu
-// organisasi, jabatan, dan (opsional) bukti seperti foto surat tugas atau SK pengurus.
+// Bukti (foto atau PDF) wajib.
 class AjukanPenyelenggaraScreen extends StatefulWidget {
-  const AjukanPenyelenggaraScreen({super.key});
+  const AjukanPenyelenggaraScreen({super.key, this.alasan, this.dicabut = false});
+
+  // Alasan admin saat pengajuan sebelumnya ditolak, atau saat peran penyelenggara dicabut.
+  final String? alasan;
+  final bool dicabut;
 
   @override
   State<AjukanPenyelenggaraScreen> createState() => _AjukanPenyelenggaraScreenState();
@@ -33,24 +37,89 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
     super.dispose();
   }
 
+  // Bukti bisa berupa foto (dikompres otomatis) atau dokumen PDF, maksimal 2 MB.
+  static const _batasByte = 2 * 1024 * 1024;
+
+  Future<String?> _pilihJenisBukti() {
+    Widget baris(IconData ikon, String judul, String ket, String nilai) => ListTile(
+          leading: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.primaryBlue.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(ikon, color: AppColors.primaryBlue),
+          ),
+          title: Text(judul, style: AppText.subtitle),
+          subtitle: Text(ket, style: AppText.tiny),
+          onTap: () => Navigator.pop(context, nilai),
+        );
+
+    return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              baris(Icons.photo_library_outlined, 'Foto dari galeri', 'JPG atau PNG', 'foto'),
+              baris(Icons.picture_as_pdf_outlined, 'Dokumen PDF', 'Surat tugas atau SK dalam bentuk PDF', 'pdf'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _pilihBukti() async {
+    final jenis = await _pilihJenisBukti();
+    if (jenis == null) return;
+
     try {
-      final file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1600,
-        imageQuality: 85,
-      );
-      if (file == null) return;
+      List<int> bytes;
+      String nama;
+
+      if (jenis == 'pdf') {
+        final hasil = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: const ['pdf'],
+          withData: true,
+        );
+        final file = hasil?.files.single;
+        if (file == null) return;
+
+        final data = file.bytes;
+        if (data == null) throw 'File PDF tidak bisa dibaca. Coba pilih file lain.';
+        if (data.length > _batasByte) {
+          setState(() => _galat = 'Ukuran PDF maksimal 2 MB.');
+          return;
+        }
+        bytes = data;
+        nama = file.name;
+      } else {
+        final file = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 1600,
+          imageQuality: 85,
+        );
+        if (file == null) return;
+        bytes = await file.readAsBytes();
+        nama = file.name;
+      }
 
       setState(() {
         _mengunggah = true;
         _galat = null;
       });
-      final url = await PengajuanService.uploadBukti(await file.readAsBytes(), file.name);
+      final url = await PengajuanService.uploadBukti(bytes, nama);
       if (mounted) {
         setState(() {
           _bukti = url;
-          _namaBukti = file.name;
+          _namaBukti = nama;
         });
       }
     } catch (e) {
@@ -62,6 +131,10 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
 
   Future<void> _kirimPengajuan() async {
     if (!_form.currentState!.validate()) return;
+    if (_bukti == null) {
+      setState(() => _galat = 'Unggah bukti terlebih dahulu.');
+      return;
+    }
 
     setState(() {
       _kirim = true;
@@ -105,16 +178,11 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
   @override
   Widget build(BuildContext context) {
     final user = AuthService.currentUser;
+    final alasan = (widget.alasan ?? '').trim();
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.textDark,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: const Text('Jadi penyelenggara', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-      ),
+      appBar: AppBar(title: const Text('Jadi penyelenggara')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -124,15 +192,37 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Ajukan akunmu',
+                  'Ajukan akun Anda',
                   style: AppText.pageTitle,
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Admin akan memeriksa pengajuanmu sebelum kamu bisa membuat event.',
+                  'Admin akan memeriksa pengajuan Anda sebelum Anda bisa membuat event.',
                   style: AppText.caption,
                 ),
                 const SizedBox(height: 16),
+                if (alasan.isNotEmpty) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(16)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.dicabut ? 'Peran penyelenggara dicabut' : 'Pengajuan ditolak',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.dangerDark),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Alasan: $alasan',
+                          style: TextStyle(fontSize: 12, color: AppColors.dangerDark, height: 1.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
@@ -204,13 +294,14 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _bukti == null ? 'Unggah bukti (opsional)' : 'Bukti terunggah',
+                                _bukti == null ? 'Unggah bukti' : 'Bukti terunggah',
                                 style: AppText.subtitle,
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                _namaBukti ?? 'Foto surat tugas atau SK pengurus, JPG/PNG maks. 2 MB',
-                                maxLines: 1,
+                                _namaBukti ?? 'Surat tugas, SK, atau kartu anggota. JPG, PNG, PDF, maks. 2 MB',
+                                // Keterangan boleh dua baris; nama file tetap satu baris.
+                                maxLines: _namaBukti == null ? 3 : 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppText.tiny,
                               ),
@@ -231,9 +322,9 @@ class _AjukanPenyelenggaraScreenState extends State<AjukanPenyelenggaraScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _catatan(Icons.confirmation_number_outlined, 'Pengajuan tidak bisa dikirim kalau kamu masih punya tiket event yang belum selesai.'),
-                      _catatan(Icons.storefront_outlined, 'Setelah disetujui, akunmu hanya dipakai untuk mengurus event. Kamu tidak bisa mendaftar event sebagai peserta.'),
-                      _catatan(Icons.verified_user_outlined, 'Setiap event yang kamu buat tetap diperiksa admin sebelum tampil.'),
+                      _catatan(Icons.confirmation_number_outlined, 'Pengajuan tidak bisa dikirim kalau Anda masih punya tiket event yang belum selesai.'),
+                      _catatan(Icons.storefront_outlined, 'Setelah disetujui, akun Anda hanya dipakai untuk mengurus event. Anda tidak bisa mendaftar event sebagai peserta.'),
+                      _catatan(Icons.verified_user_outlined, 'Setiap event yang Anda buat tetap diperiksa admin sebelum tampil.'),
                     ],
                   ),
                 ),

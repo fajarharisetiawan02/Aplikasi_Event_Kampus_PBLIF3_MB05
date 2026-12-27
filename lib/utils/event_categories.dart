@@ -25,8 +25,7 @@ const Map<String, IconData> ikonKategori = {
 
 IconData ikonKategoriDari(String? kunci) => ikonKategori[kunci] ?? Icons.category;
 
-// Dipakai sebelum daftar dari server sampai (atau kalau server tidak terjangkau),
-// supaya beranda dan jelajah tidak kosong.
+// Cadangan kalau daftar dari server belum ada.
 const List<KategoriEvent> _kategoriAwal = [
   KategoriEvent(id: 0, nama: 'Musik', ikon: 'music_note'),
   KategoriEvent(id: 0, nama: 'Olahraga', ikon: 'sports_soccer'),
@@ -35,8 +34,7 @@ const List<KategoriEvent> _kategoriAwal = [
   KategoriEvent(id: 0, nama: 'Teknologi', ikon: 'computer'),
 ];
 
-// Daftar kategori yang sedang berlaku. Layar yang menampilkannya mendengarkan notifier ini
-// supaya ikut berubah saat admin menambah, mengganti, atau menghapus kategori.
+// Layar mendengarkan notifier ini supaya ikut berubah.
 final ValueNotifier<List<KategoriEvent>> daftarKategori = ValueNotifier(_kategoriAwal);
 
 // Mengambil daftar terbaru dari server. Kalau gagal, daftar yang ada dibiarkan.

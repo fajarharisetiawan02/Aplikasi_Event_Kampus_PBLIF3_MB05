@@ -1,4 +1,4 @@
-package com.example.aplikasi_event_kampus_pblfi3_mb05
+package id.my.eventinapp.app
 
 import io.flutter.embedding.android.FlutterActivity
 

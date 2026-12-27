@@ -7,9 +7,13 @@ use App\Models\Notifikasi;
 use App\Models\Registration;
 use App\Models\TicketType;
 use App\Models\User;
+use App\Services\EmailKeputusan;
+use App\Services\EmailTiket;
 use App\Services\PayKitaService;
+use App\Support\Waktu;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -27,7 +31,7 @@ class RegistrationController extends Controller
             'metode' => ['nullable', 'in:cash,qris'],
             'jenis_tiket_id' => ['nullable', 'integer'],
         ]);
-        $metode = $request->input('metode', 'cash');
+        $metode = $request->input('metode', 'qris');
         $jenisId = $request->input('jenis_tiket_id');
 
         // Satu akun hanya mendapat satu tiket per event, jumlah dari klien diabaikan.
@@ -43,7 +47,7 @@ class RegistrationController extends Controller
             return response()->json(['message' => 'Event tidak ditemukan.'], 404);
         }
 
-        if ($event->tanggal->isBefore(today())) {
+        if ($event->tanggal->isBefore(Waktu::hariIni())) {
             return response()->json(['message' => 'Pendaftaran event ini sudah ditutup.'], 422);
         }
 
@@ -86,6 +90,9 @@ class RegistrationController extends Controller
                 ->all();
         }
 
+        // Kuota yang tertahan pesanan kedaluwarsa dikembalikan dulu sebelum sisa kuota dihitung.
+        $this->bereskanKedaluwarsa($event->id);
+
         $hasil = DB::transaction(function () use ($event, $user, $jumlah, $metode, $namaTim, $anggota, $jenisId) {
             $event = Event::whereKey($event->id)->lockForUpdate()->first();
 
@@ -95,7 +102,7 @@ class RegistrationController extends Controller
                 ->exists();
 
             if ($sudah) {
-                return ['error' => 'Kamu sudah terdaftar di event ini.'];
+                return ['error' => 'Anda sudah terdaftar di event ini.'];
             }
 
             if ($event->kuota - $event->kuota_terjual < $jumlah) {
@@ -121,6 +128,11 @@ class RegistrationController extends Controller
 
             $total = $harga * $jumlah;
             $gratis = $total === 0;
+
+            // Pembayaran hanya lewat QRIS, supaya setiap tiket lunas benar-benar ada uangnya.
+            if (! $gratis && $metode !== 'qris') {
+                return ['error' => 'Pembayaran event ini hanya lewat QRIS.'];
+            }
 
             $registration = Registration::create([
                 'user_id' => $user->id,
@@ -174,12 +186,15 @@ class RegistrationController extends Controller
 
         $this->kabariPendaftaran($registration, $user);
 
+        if ($registration->status === 'lunas') {
+            EmailTiket::tiket($registration);
+        }
+
         return response()->json([
             'message' => match (true) {
                 $registration->status === 'lunas' && $registration->nama_tim !== null => 'Tim berhasil didaftarkan.',
-                $registration->status === 'lunas' => 'Pendaftaran berhasil. Tiketmu sudah aktif.',
-                $registration->metode === 'qris' => 'Pendaftaran berhasil. Selesaikan pembayaran QRIS.',
-                default => 'Pendaftaran berhasil. Silakan bayar tunai ke panitia.',
+                $registration->status === 'lunas' => 'Pendaftaran berhasil. Tiket Anda sudah aktif.',
+                default => 'Pendaftaran berhasil. Selesaikan pembayaran QRIS.',
             },
             'data' => $registration->toApiArray(),
         ], 201);
@@ -268,6 +283,8 @@ class RegistrationController extends Controller
             return $this->forbidden();
         }
 
+        $this->bereskanKedaluwarsa($event->id);
+
         $items = Registration::with('user')
             ->where('event_id', $event->id)
             ->latest()
@@ -278,7 +295,7 @@ class RegistrationController extends Controller
         ]);
     }
 
-    // UPDATE: EO menandai lunas / hadir / batal
+    // UPDATE: EO menandai hadir / batal
     public function updateStatus(Request $request, Registration $registration): JsonResponse
     {
         if (! $this->canModify($request->user(), $registration->event)) {
@@ -290,8 +307,38 @@ class RegistrationController extends Controller
         ]);
         $baru = $data['status'];
 
+        // Lunas hanya dari pembayaran QRIS yang benar-benar masuk (dicek ke PayKita), tidak bisa ditandai manual.
+        if ($baru === 'lunas') {
+            return response()->json([
+                'message' => 'Pembayaran hanya dikonfirmasi otomatis setelah QRIS dibayar.',
+            ], 422);
+        }
+
+        if ($baru === 'dibatalkan') {
+            // Pembayaran QRIS dicocokkan dulu dengan PayKita, siapa tahu uangnya baru saja masuk.
+            $registration = $this->sinkron($registration);
+
+            // Refund hanya ada untuk event yang dibatalkan, jadi tiket yang sudah dibayar lewat QRIS
+            // tidak boleh dibatalkan satu per satu supaya uang peserta tidak tertahan.
+            if ($registration->metode === 'qris' && $registration->total_harga > 0
+                && in_array($registration->status, ['lunas', 'hadir'], true)) {
+                return response()->json([
+                    'message' => 'Tiket yang sudah dibayar dengan QRIS tidak dapat dibatalkan.',
+                ], 422);
+            }
+        }
+
+        // Sama seperti scan QR: kehadiran hanya boleh dicatat pada hari event (menurut WIB).
+        if ($baru === 'hadir' && $registration->status === 'lunas'
+            && $registration->event->tanggal?->toDateString() !== Waktu::hariIni()->toDateString()) {
+            $tanggal = Waktu::tanggal($registration->event->tanggal);
+
+            return response()->json([
+                'message' => "Check-in hanya dapat dilakukan pada hari event ({$tanggal}).",
+            ], 422);
+        }
+
         $boleh = match ($baru) {
-            'lunas' => $registration->status === 'menunggu_pembayaran',
             'hadir' => $registration->status === 'lunas',
             'dibatalkan' => $registration->isAktif(),
         };
@@ -301,6 +348,16 @@ class RegistrationController extends Controller
         }
 
         if ($baru === 'dibatalkan') {
+            if ($registration->metode === 'qris' && $registration->paykita_order_id) {
+                try {
+                    $this->paykita->batalkanOrder($registration->paykita_order_id);
+                } catch (Throwable $e) {
+                    report($e);
+
+                    return response()->json(['message' => 'Pembatalan belum bisa diproses. Coba lagi sebentar.'], 422);
+                }
+            }
+
             $this->batalkan($registration);
         } else {
             $registration->update(['status' => $baru]);
@@ -309,18 +366,39 @@ class RegistrationController extends Controller
         $judul = $registration->event->judul;
         $dataEvent = ['event_id' => $registration->event_id, 'registration_id' => $registration->id];
         match ($baru) {
-            'lunas' => Notifikasi::kirim($registration->user_id, 'pembayaran_lunas', 'Pembayaran dikonfirmasi',
-                "Tiketmu untuk \"{$judul}\" sudah aktif.", $dataEvent),
             'hadir' => Notifikasi::kirim($registration->user_id, 'hadir', 'Kehadiran tercatat',
-                "Kehadiranmu di \"{$judul}\" sudah dicatat.", $dataEvent),
+                "Kehadiran Anda di \"{$judul}\" sudah dicatat.", $dataEvent),
             'dibatalkan' => Notifikasi::kirim($registration->user_id, 'pendaftaran_dibatalkan', 'Pendaftaran dibatalkan penyelenggara',
-                "Pendaftaranmu di \"{$judul}\" dibatalkan oleh penyelenggara.", $dataEvent),
+                "Pendaftaran Anda di \"{$judul}\" dibatalkan oleh penyelenggara.", $dataEvent),
         };
+
+        if ($baru === 'dibatalkan') {
+            EmailKeputusan::tiketDibatalkan($registration->fresh());
+        } elseif ($baru === 'hadir') {
+            EmailTiket::hadir($registration->fresh());
+        }
 
         return response()->json([
             'message' => 'Status diperbarui.',
             'data' => $registration->fresh()->load('user')->toApiArray(),
         ]);
+    }
+
+    // Pesanan QRIS yang lewat batas waktu baru batal kalau dicocokkan dengan PayKita. Supaya kuotanya
+    // tidak tertahan saat pemesan tidak membuka aplikasi lagi, pencocokan juga dijalankan ketika event
+    // dilihat atau didaftar. Dibatasi per permintaan, dan satu pesanan paling sering dicek semenit sekali.
+    public function bereskanKedaluwarsa(?int $eventId = null): void
+    {
+        Registration::where('status', 'menunggu_pembayaran')
+            ->where('metode', 'qris')
+            ->whereNotNull('paykita_order_id')
+            ->where('expires_at', '<', now())
+            ->when($eventId, fn ($q) => $q->where('event_id', $eventId))
+            ->oldest('expires_at')
+            ->limit(5)
+            ->get()
+            ->filter(fn (Registration $r) => Cache::add("cek_kedaluwarsa:{$r->id}", true, 60))
+            ->each(fn (Registration $r) => $this->sinkron($r));
     }
 
     // Pembatalan dikunci per baris supaya kuota tidak dikembalikan dua kali
@@ -395,12 +473,13 @@ class RegistrationController extends Controller
 
             if ($berubah === 'lunas') {
                 Notifikasi::kirim($registration->user_id, 'pembayaran_lunas', 'Pembayaran berhasil',
-                    "Tiketmu untuk \"{$judul}\" sudah aktif.", $dataEvent);
+                    "Tiket Anda untuk \"{$judul}\" sudah aktif.", $dataEvent);
                 Notifikasi::kirim($registration->event->organizer_id, 'pembayaran_masuk', 'Pembayaran masuk',
                     "Pembayaran QRIS untuk \"{$judul}\" diterima ({$registration->kode}).", $dataEvent);
+                EmailTiket::tiket($registration->fresh());
             } else {
                 Notifikasi::kirim($registration->user_id, 'pesanan_kedaluwarsa', 'Pesanan dibatalkan',
-                    "Pesananmu untuk \"{$judul}\" dibatalkan karena waktu pembayaran habis.", $dataEvent);
+                    "Pesanan Anda untuk \"{$judul}\" dibatalkan karena waktu pembayaran habis.", $dataEvent);
             }
         }
 
@@ -415,11 +494,9 @@ class RegistrationController extends Controller
 
         if ($registration->status === 'lunas') {
             Notifikasi::kirim($peserta, 'tiket_aktif', 'Tiket aktif',
-                "Kamu terdaftar di \"{$event->judul}\". Tunjukkan QR tiketmu saat masuk.", $dataEvent);
+                "Anda terdaftar di \"{$event->judul}\". Tunjukkan QR tiket Anda saat masuk.", $dataEvent);
         } else {
-            $pesan = $registration->metode === 'qris'
-                ? "Selesaikan pembayaran QRIS untuk \"{$event->judul}\" sebelum waktunya habis."
-                : "Bayar tunai ke panitia untuk mengaktifkan tiket \"{$event->judul}\".";
+            $pesan = "Selesaikan pembayaran QRIS untuk \"{$event->judul}\" sebelum waktunya habis.";
             Notifikasi::kirim($peserta, 'menunggu_pembayaran', 'Menunggu pembayaran', $pesan, $dataEvent);
         }
 
@@ -439,6 +516,6 @@ class RegistrationController extends Controller
 
     private function forbidden(): JsonResponse
     {
-        return response()->json(['message' => 'Kamu tidak punya akses untuk mengelola event ini.'], 403);
+        return response()->json(['message' => 'Anda tidak punya akses untuk mengelola event ini.'], 403);
     }
 }

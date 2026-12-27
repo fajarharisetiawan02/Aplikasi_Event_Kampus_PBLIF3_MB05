@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../models/event_model.dart';
 import '../../services/event_service.dart';
+import '../../utils/admin_alamat.dart';
 import '../../utils/app_colors.dart';
 import '../../widgets/event_image.dart';
 import 'admin_widgets.dart';
@@ -28,7 +29,6 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
   int? _urut; // nomor kolom yang dipakai untuk mengurutkan
   bool _naik = true;
 
-  // Diambil dari API (database), bukan data contoh.
   List<Map<String, dynamic>> _events = [];
   bool _memuat = true;
   String? _galat;
@@ -42,8 +42,22 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
   @override
   void initState() {
     super.initState();
+    final t = AdminAlamat.tabDari(JalurAdmin.event, _namaTab);
+    if (t > 0) _filter = _daftarFilter[t];
+    AdminAlamat.sekarang.addListener(_alamatBerubah);
     _muat();
     _segarOtomatis = Timer.periodic(const Duration(seconds: 20), (_) => _muat(diam: true));
+  }
+
+  // Alamat berubah dari browser (back, forward, tautan): tab mengikuti ?status=...
+  void _alamatBerubah() {
+    final t = AdminAlamat.tabDari(JalurAdmin.event, _namaTab);
+    if (t >= 0 && t != _daftarFilter.indexOf(_filter) && mounted) {
+      setState(() {
+        _filter = _daftarFilter[t];
+        _hal = 0;
+      });
+    }
   }
 
   Future<void> _muat({bool diam = false}) async {
@@ -85,7 +99,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
       });
       if (baru) adminPesan(context, 'Ada event baru yang menunggu persetujuan');
     } catch (e) {
-      if (diam || !mounted) return; // saat menyegarkan diam-diam, data lama dibiarkan
+      if (diam || !mounted) return;
       setState(() {
         _galat = '$e';
         _memuat = false;
@@ -110,6 +124,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
 
   @override
   void dispose() {
+    AdminAlamat.sekarang.removeListener(_alamatBerubah);
     _segarOtomatis?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -146,7 +161,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
   void _klikUrut(int i) {
     setState(() {
       if (_urut == i) {
-        // naik -> turun -> kembali ke urutan awal
+        // naik, turun, lalu kembali semula
         if (_naik) {
           _naik = false;
         } else {
@@ -239,11 +254,13 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
   }
 
   static const _daftarFilter = ['Semua', 'Menunggu Verifikasi', 'Dipublikasikan', 'Ditolak', 'Dibatalkan'];
+  // Nama tab di alamat (urutan sama dengan _daftarFilter): /event/daftar-event?status=terbit
+  static const _namaTab = ['semua', 'menunggu', 'terbit', 'ditolak', 'dibatalkan'];
 
   static const _labelStatus2 = {
     'Semua': 'Semua',
     'Menunggu Verifikasi': 'Menunggu',
-    'Dipublikasikan': 'Dipublikasikan',
+    'Dipublikasikan': 'Terbit',
     'Ditolak': 'Ditolak',
     'Dibatalkan': 'Dibatalkan',
   };
@@ -282,10 +299,13 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
                 AdminStatusItem(_labelStatus2[f]!, _count(f), sorot: f == 'Menunggu Verifikasi'),
             ],
             terpilih: _daftarFilter.indexOf(_filter),
-            onPilih: (i) => setState(() {
-              _filter = _daftarFilter[i];
-              _hal = 0;
-            }),
+            onPilih: (i) {
+              setState(() {
+                _filter = _daftarFilter[i];
+                _hal = 0;
+              });
+              AdminAlamat.setStatus(JalurAdmin.event, _namaTab, i);
+            },
           ),
           isi: AdminTabelBaru(
             atas: AdminBarisCari(
@@ -296,15 +316,18 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
                 _cariAktif = _searchController.text.trim().toLowerCase();
                 _hal = 0;
               }),
-              onReset: () => setState(() {
-                _searchController.clear();
-                _cariAktif = '';
-                _kategori = 'Semua kategori';
-                _filter = 'Semua';
-                _urut = null;
-                _naik = true;
-                _hal = 0;
-              }),
+              onReset: () {
+                setState(() {
+                  _searchController.clear();
+                  _cariAktif = '';
+                  _kategori = 'Semua kategori';
+                  _filter = 'Semua';
+                  _urut = null;
+                  _naik = true;
+                  _hal = 0;
+                });
+                AdminAlamat.setStatus(JalurAdmin.event, _namaTab, 0);
+              },
               filter: [
                 AdminPilihan(
                   nilai: _kategori,
@@ -356,10 +379,10 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
     );
   }
 
-  Widget _badgeStatus(String status) {
+  Widget _badgeStatus(String status, [Object? tanggal]) {
     switch (status) {
       case 'Dipublikasikan':
-        return AdminBadge.hijau('Dipublikasikan');
+        return adminEventSudahLewat(tanggal) ? AdminBadge.abu('Selesai') : AdminBadge.hijau('Terbit');
       case 'Ditolak':
         return AdminBadge.merah('Ditolak');
       case 'Dibatalkan':
@@ -450,7 +473,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
             ],
           ),
         ),
-        _badgeStatus(status),
+        _badgeStatus(status, event['tglRaw']),
         Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: aksi),
       ],
     );
@@ -465,7 +488,9 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
     final kontrol = TextEditingController();
     return tampilDialogAdmin<String>(
       context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => AdminDialog(
+        ikon: Icons.block_rounded,
+        warna: AppColors.danger,
         title: Text(judul),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -484,17 +509,11 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () {
-              final teks = kontrol.text.trim();
-              if (teks.length >= 3) Navigator.pop(dialogContext, teks);
-            },
-            child: Text(tombol, style: TextStyle(color: AppColors.danger)),
-          ),
+          adminTombolBatal(() => Navigator.pop(dialogContext)),
+          adminTombolUtama(() {
+            final teks = kontrol.text.trim();
+            if (teks.length >= 3) Navigator.pop(dialogContext, teks);
+          }, tombol, warna: AppColors.danger),
         ],
       ),
     );
@@ -521,6 +540,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
         dibayar > 0
             ? '${event['judul']} dibatalkan. $dibayar tiket berbayar perlu diurus penyelenggara'
             : '${event['judul']} dibatalkan',
+        peringatan: true,
       );
     } catch (e) {
       if (!mounted) return;
@@ -541,12 +561,11 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
       }
       await _muat();
       if (!mounted) return;
-      adminPesan(
-        context,
-        statusBaru == 'Dipublikasikan'
-            ? '${event['judul']} berhasil dipublikasikan'
-            : '${event['judul']} ditolak',
-      );
+      if (statusBaru == 'Dipublikasikan') {
+        adminPopupBerhasil(context, judul: 'Event dipublikasikan', pesan: '${event['judul']} kini tampil untuk mahasiswa.');
+      } else {
+        adminPesan(context, '${event['judul']} ditolak', peringatan: true);
+      }
     } catch (e) {
       if (!mounted) return;
       adminPesan(context, '$e', galat: true);
@@ -586,7 +605,7 @@ class _AdminEventScreenState extends State<AdminEventScreen> {
         banner: EventImage(url: event['banner'] as String?, kategori: event['kategori'] as String?, height: 190, width: double.infinity),
         judul: event['judul'] as String,
         subjudul: 'Oleh ${event['penyelenggara']}',
-        lencana: _badgeStatus(status),
+        lencana: _badgeStatus(status, event['tglRaw']),
         aksi: [
           if (status == 'Menunggu Verifikasi')
             AdminTombolAksi(

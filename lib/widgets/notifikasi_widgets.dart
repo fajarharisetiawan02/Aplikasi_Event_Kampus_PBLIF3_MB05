@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/event_model.dart' show formatTanggal;
 import '../models/notifikasi_model.dart';
 import '../services/auth_service.dart';
 import '../services/notifikasi_service.dart';
@@ -6,6 +7,7 @@ import '../utils/app_colors.dart';
 import '../utils/app_text.dart';
 import '../utils/notifikasi_store.dart';
 import 'state_views.dart';
+import 'app_dialog.dart';
 
 // Membungkus lonceng dengan badge angka merah. Angka diambil dari NotifikasiStore.
 class LencanaNotifikasi extends StatelessWidget {
@@ -32,9 +34,9 @@ class LencanaNotifikasi extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444),
+                      color: AppColors.merahLencana,
                       shape: n > 9 ? BoxShape.rectangle : BoxShape.circle,
-                      borderRadius: n > 9 ? BorderRadius.circular(10) : null,
+                      borderRadius: n > 9 ? BorderRadius.circular(12) : null,
                       border: Border.all(color: Colors.white, width: 1.5),
                     ),
                     child: Text(
@@ -54,6 +56,8 @@ class LencanaNotifikasi extends StatelessWidget {
 // Ikon dan warna tiap jenis notifikasi.
 ({IconData ikon, Color warna, Color latar}) _gayaJenis(String jenis) {
   switch (jenis) {
+    case 'jadwal_berubah':
+      return (ikon: Icons.event_repeat_rounded, warna: AppColors.warningDark, latar: AppColors.warningSoft);
     case 'event_menunggu':
     case 'menunggu_pembayaran':
       return (ikon: Icons.hourglass_top_rounded, warna: AppColors.warningDark, latar: AppColors.warningSoft);
@@ -83,19 +87,35 @@ class LencanaNotifikasi extends StatelessWidget {
       return (ikon: Icons.person_remove_rounded, warna: AppColors.textBody, latar: AppColors.surfaceMuted);
     case 'pengajuan_baru':
       return (ikon: Icons.assignment_ind_rounded, warna: AppColors.primaryBlue, latar: AppColors.infoSoft);
+    case 'penarikan_baru':
+      return (ikon: Icons.account_balance_wallet_rounded, warna: AppColors.primaryBlue, latar: AppColors.infoSoft);
+    case 'penarikan_disetujui':
+      return (ikon: Icons.send_rounded, warna: AppColors.primaryBlue, latar: AppColors.infoSoft);
+    case 'penarikan_dicairkan':
+      return (ikon: Icons.paid_rounded, warna: AppColors.successDark, latar: AppColors.successSoft);
+    case 'penarikan_ditolak':
+    case 'refund_ditolak':
+    case 'kembali_mahasiswa_ditolak':
+      return (ikon: Icons.money_off_rounded, warna: AppColors.dangerDark, latar: AppColors.dangerSoft);
+    case 'refund_baru':
+      return (ikon: Icons.currency_exchange_rounded, warna: AppColors.primaryBlue, latar: AppColors.infoSoft);
+    case 'refund_selesai':
+      return (ikon: Icons.paid_rounded, warna: AppColors.successDark, latar: AppColors.successSoft);
+    case 'permintaan_kembali':
+      return (ikon: Icons.school_rounded, warna: AppColors.primaryBlue, latar: AppColors.infoSoft);
+    case 'kembali_mahasiswa_disetujui':
+      return (ikon: Icons.check_circle_rounded, warna: AppColors.successDark, latar: AppColors.successSoft);
     default:
       return (ikon: Icons.notifications_rounded, warna: AppColors.primaryBlue, latar: AppColors.infoSoft);
   }
 }
 
-// Daftar notifikasi: dikelompokkan per hari, bisa disaring yang belum dibaca, ditandai dibaca,
-// dan dihapus. Dipakai sebagai layar penuh di mobile dan sebagai panel di web admin.
+// Daftar notifikasi, layar penuh di mobile dan panel di web admin.
 class NotifikasiDaftar extends StatefulWidget {
   // Dipanggil saat satu notifikasi diketuk (sudah ditandai dibaca).
   final void Function(Notifikasi notifikasi) onBuka;
 
-  // true di mobile: geser ke kiri untuk menghapus dan tarik ke bawah untuk memuat ulang.
-  // false di web admin: ada tombol hapus kecil di tiap baris.
+  // mobile: geser untuk hapus. web: tombol hapus.
   final bool sentuh;
 
   final EdgeInsets padding;
@@ -119,8 +139,7 @@ class _NotifikasiDaftarState extends State<NotifikasiDaftar> {
   bool _hanyaBelum = false;
   String? _galat;
 
-  // Jumlah belum dibaca menurut respons server terakhir. Kalau angka di badge lebih besar,
-  // ada notifikasi baru masuk dan daftar dimuat ulang diam-diam.
+  // Kalau badge lebih besar, muat ulang daftarnya.
   int _belumServer = 0;
 
   @override
@@ -191,9 +210,7 @@ class _NotifikasiDaftarState extends State<NotifikasiDaftar> {
   }
 
   void _pesan(String teks) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(teks), behavior: SnackBarBehavior.floating),
-    );
+    tampilPesan(context, teks);
   }
 
   void _ganti(Notifikasi baru) {
@@ -260,7 +277,6 @@ class _NotifikasiDaftarState extends State<NotifikasiDaftar> {
     _muat();
   }
 
-  // ---------- tampilan ----------
   Widget _chip(String label, bool aktif, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
@@ -273,7 +289,7 @@ class _NotifikasiDaftarState extends State<NotifikasiDaftar> {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
             color: aktif ? Colors.white : AppColors.textBody,
           ),
@@ -323,7 +339,7 @@ class _NotifikasiDaftarState extends State<NotifikasiDaftar> {
     final selisih = hariIni.difference(hari).inDays;
     if (selisih <= 0) return 'Hari ini';
     if (selisih == 1) return 'Kemarin';
-    return 'Sebelumnya';
+    return formatTanggal(t);
   }
 
   Widget _judulKelompok(String teks) {
@@ -337,13 +353,13 @@ class _NotifikasiDaftarState extends State<NotifikasiDaftar> {
     final gaya = _gayaJenis(n.jenis);
 
     final isi = InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
       onTap: () => _buka(n),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: n.dibaca ? Colors.transparent : AppColors.primaryBlue.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -390,7 +406,7 @@ class _NotifikasiDaftarState extends State<NotifikasiDaftar> {
                 tooltip: 'Hapus',
                 visualDensity: VisualDensity.compact,
                 onPressed: () => _hapus(n),
-                icon: Icon(Icons.close_rounded, size: 17, color: AppColors.textHint),
+                icon: Icon(Icons.close_rounded, size: 18, color: AppColors.textHint),
               ),
           ],
         ),
@@ -406,7 +422,7 @@ class _NotifikasiDaftarState extends State<NotifikasiDaftar> {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        decoration: BoxDecoration(color: AppColors.danger, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: AppColors.danger, borderRadius: BorderRadius.circular(12)),
         child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
       ),
       child: isi,
@@ -461,7 +477,7 @@ class _NotifikasiDaftarState extends State<NotifikasiDaftar> {
         title: _hanyaBelum ? 'Semua sudah dibaca' : 'Belum ada notifikasi',
         subtitle: _hanyaBelum
             ? 'Tidak ada notifikasi yang belum dibaca.'
-            : 'Kabar tentang event dan tiketmu akan muncul di sini.',
+            : 'Kabar tentang event dan tiket akan muncul di sini.',
       );
     }
     return _daftar();

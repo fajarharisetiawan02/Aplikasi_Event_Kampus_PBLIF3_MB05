@@ -69,7 +69,7 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
       await AuthService.updateProfile(
         nama: _nama.text.trim(),
         nim: (AuthService.currentUser?.nim ?? '').trim(),
-        noHp: (AuthService.currentUser?.noHp ?? '').trim(), // nomor HP tidak diubah dari halaman ini
+        noHp: (AuthService.currentUser?.noHp ?? '').trim(),
       );
       if (!mounted) return;
       setState(() => _menyimpanProfil = false);
@@ -110,8 +110,6 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
     }
   }
 
-  // ---------- potongan tampilan ----------
-
   Widget _label(String teks, {String? catatan}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6, left: 2),
@@ -135,7 +133,7 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: AppColors.dangerSoft,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: adminGarisMerah),
       ),
       child: Text(teks, style: TextStyle(fontSize: 12, color: AppColors.dangerDark)),
@@ -152,9 +150,9 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(judul, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                Text(judul, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textDark)),
                 const SizedBox(height: 3),
-                Text(keterangan, style: TextStyle(fontSize: 11.5, color: adminAbu)),
+                Text(keterangan, style: TextStyle(fontSize: 12, color: adminAbu)),
               ],
             ),
           ),
@@ -175,7 +173,7 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 18),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
-        child: Text(sibuk ? 'Menyimpan...' : teks, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+        child: Text(sibuk ? 'Menyimpan...' : teks, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
       ),
     );
   }
@@ -195,7 +193,7 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
     );
   }
 
-  // Isian dibuat ringkas (tinggi sekitar 40) mengikuti tampilan halaman profil GudangPro.
+  // Isian dibuat ringkas.
   InputDecoration _dekor(String? hint, {Widget? suffix}) => appInput(hint: hint, suffix: suffix, padat: true);
 
   TextStyle get _gayaIsi => TextStyle(fontSize: 13, color: AppColors.textDark);
@@ -205,13 +203,11 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
       hint,
       suffix: IconButton(
         tooltip: lihat ? 'Sembunyikan' : 'Tampilkan',
-        icon: Icon(lihat ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 17),
+        icon: Icon(lihat ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
         onPressed: ubah,
       ),
     );
   }
-
-  // ---------- kolom kiri ----------
 
   Widget _ringkasan() {
     final user = AuthService.currentUser;
@@ -225,7 +221,7 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
           children: [
             Icon(ikon, size: ikon == Icons.circle ? 8 : 12, color: warna ?? adminAbu),
             const SizedBox(width: 8),
-            Expanded(child: Text(teks, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: adminAbu))),
+            Expanded(child: Text(teks, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: adminAbu))),
           ],
         ),
       );
@@ -260,9 +256,9 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               children: [
-                Text(nama, textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                Text(nama, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textDark)),
                 const SizedBox(height: 2),
-                Text(user?.email ?? '', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5).copyWith(color: adminAbu)),
+                Text(user?.email ?? '', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12).copyWith(color: adminAbu)),
                 const SizedBox(height: 10),
                 AdminBadge.biru('Administrator'),
                 const SizedBox(height: 12),
@@ -295,7 +291,7 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 1),
-              child: Icon(Icons.check_circle_rounded, size: 12, color: AppColors.primaryBlue),
+              child: Icon(Icons.check_circle_rounded, size: 14, color: AppColors.primaryBlue),
             ),
             const SizedBox(width: 8),
             Expanded(child: Text(teks, style: TextStyle(fontSize: 11, height: 1.35, color: AppColors.textBody))),
@@ -308,7 +304,7 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.infoSoft,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: adminGaris),
       ),
       child: Column(
@@ -318,7 +314,7 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
             children: [
               Icon(Icons.shield_outlined, size: 16, color: AppColors.primaryBlue),
               const SizedBox(width: 8),
-              Text('Tips keamanan', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.primaryBlue)),
+              Text('Tips keamanan', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.primaryBlue)),
             ],
           ),
           const SizedBox(height: 8),
@@ -330,8 +326,6 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
       ),
     );
   }
-
-  // ---------- kolom kanan ----------
 
   Widget _formProfilPanel() {
     final email = AuthService.currentUser?.email ?? '';
@@ -436,8 +430,7 @@ class _AdminProfilScreenState extends State<AdminProfilScreen> {
     );
   }
 
-  // Layar lebar: kolom kiri (ringkasan dan tips) tetap diam, hanya kolom kanan yang tergulir.
-  // Layar sempit: satu kolom yang tergulir bersama.
+  // Di layar lebar hanya kolom kanan yang scroll.
   @override
   Widget build(BuildContext context) {
     final rail = Column(

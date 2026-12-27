@@ -6,6 +6,7 @@ use App\Mail\PanitiaUndangan;
 use App\Models\Event;
 use App\Models\Panitia;
 use App\Models\User;
+use App\Services\PanitiaKadaluarsa;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,8 @@ class PanitiaController extends Controller
             return $this->forbidden();
         }
 
+        PanitiaKadaluarsa::hapus();
+
         $items = Panitia::with('user')->where('event_id', $event->id)->latest()->get();
 
         return response()->json([
@@ -39,6 +42,8 @@ class PanitiaController extends Controller
         if (! $this->canModify($pembuat, $event)) {
             return $this->forbidden();
         }
+
+        PanitiaKadaluarsa::hapus();
 
         $data = $request->validate([
             'nama' => ['required', 'string', 'min:3', 'max:100'],
@@ -169,6 +174,6 @@ class PanitiaController extends Controller
 
     private function forbidden(): JsonResponse
     {
-        return response()->json(['message' => 'Kamu tidak punya akses untuk mengelola panitia event ini.'], 403);
+        return response()->json(['message' => 'Anda tidak punya akses untuk mengelola panitia event ini.'], 403);
     }
 }

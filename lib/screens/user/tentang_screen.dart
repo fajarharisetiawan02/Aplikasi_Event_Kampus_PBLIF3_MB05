@@ -3,11 +3,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_text.dart';
 import 'bantuan_screen.dart';
+import '../../widgets/app_dialog.dart';
 
 class TentangAplikasiScreen extends StatelessWidget {
   const TentangAplikasiScreen({super.key});
 
-  static const _versi = '1.0.0';
+  static const _versi = '3.0.0';
 
   static const _fitur = <(IconData, String, String)>[
     (Icons.confirmation_number_outlined, 'Daftar dan beli tiket', 'Cari event lalu daftar langsung dari HP.'),
@@ -25,15 +26,15 @@ class TentangAplikasiScreen extends StatelessWidget {
   ];
 
   Future<void> _email(BuildContext context) async {
-    final pesan = ScaffoldMessenger.of(context);
     try {
       final ok = await launchUrl(
         Uri(scheme: 'mailto', path: kontakEmail, queryParameters: {'subject': 'Pertanyaan tentang EventIn'}),
         mode: LaunchMode.externalApplication,
       );
-      if (!ok) pesan.showSnackBar(const SnackBar(content: Text('Tidak dapat membuka aplikasi email.')));
+      if (!ok && context.mounted) tampilPesan(context, 'Tidak dapat membuka aplikasi email.', galat: true);
     } catch (_) {
-      pesan.showSnackBar(const SnackBar(content: Text('Tidak dapat membuka aplikasi email.')));
+      if (!context.mounted) return;
+      tampilPesan(context, 'Tidak dapat membuka aplikasi email.', galat: true);
     }
   }
 
@@ -44,7 +45,7 @@ class TentangAplikasiScreen extends StatelessWidget {
 
   BoxDecoration get _kartu => BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.divider),
       );
 
@@ -115,7 +116,7 @@ class TentangAplikasiScreen extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.primaryBlue.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

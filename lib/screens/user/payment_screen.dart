@@ -1,14 +1,18 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../models/ticket_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ticket_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_text.dart';
+import '../../widgets/app_dialog.dart';
 
-// Halaman pembayaran QRIS: menampilkan QR, menghitung mundur, dan memeriksa status
-// ke server secara berkala sampai pembayaran terdeteksi, dibatalkan, atau habis waktu.
+// QRIS: tampilkan QR, hitung mundur, dan cek status berkala.
 class PaymentScreen extends StatefulWidget {
   final TicketModel ticket;
 
@@ -24,7 +28,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Timer? _tick;
   Duration _sisa = Duration.zero;
   bool _memeriksa = false; // ada pemeriksaan berjalan (otomatis atau manual)
-  bool _cekManual = false; // hanya saat tombol ditekan: untuk spinner di tombol
+  bool _cekManual = false;
   bool _membatalkan = false;
 
   bool get _menunggu => _ticket.status == TicketStatus.menunggu;
@@ -75,15 +79,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
       });
       _berhentiKalauSelesai();
       if (manual && _menunggu) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pembayaran belum terdeteksi')),
-        );
+        tampilPesan(context, 'Pembayaran belum terdeteksi. Coba lagi sebentar lagi.', peringatan: true);
       }
     } on AuthException catch (e) {
       if (manual && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-        );
+        tampilPesan(context, e.message, galat: true);
       }
     } finally {
       _memeriksa = false;
@@ -92,21 +92,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _batalkan() async {
-    final yakin = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Batalkan Pesanan'),
-        content: const Text('Pesanan ini akan dibatalkan dan kuota dikembalikan. Lanjutkan?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Tidak')),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Batalkan'),
-          ),
-        ],
-      ),
+    final yakin = await tampilKonfirmasi(
+      context,
+      judul: 'Batalkan pesanan?',
+      isi: 'Pesanan ini akan dibatalkan dan kuota dikembalikan. Lanjutkan?',
+      ikon: Icons.cancel_outlined,
+      warna: AppColors.danger,
+      labelYa: 'Batalkan',
+      labelBatal: 'Tidak',
     );
     if (yakin != true) return;
 
@@ -118,9 +111,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       _berhentiKalauSelesai();
     } on AuthException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-      );
+      tampilPesan(context, e.message, galat: true);
     } finally {
       if (mounted) setState(() => _membatalkan = false);
     }
@@ -142,7 +133,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         ikon: Icons.priority_high_rounded,
         warna: AppColors.danger,
         judul: 'Pesanan dibatalkan',
-        keterangan: 'Waktu pembayaran habis atau pesanan dibatalkan. Kuota sudah dikembalikan.\nKamu bisa mendaftar lagi selama kuota masih ada.',
+        keterangan: 'Waktu pembayaran habis atau pesanan dibatalkan. Kuota sudah dikembalikan.\nAnda bisa mendaftar lagi selama kuota masih ada.',
         tombol: 'Kembali ke event',
         hasil: false,
       );
@@ -160,7 +151,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         ikon: Icons.check_rounded,
         warna: AppColors.success,
         judul: 'Pembayaran berhasil',
-        keterangan: 'Tiketmu sudah aktif dan siap dipindai panitia.',
+        keterangan: 'Tiket sudah aktif dan siap dipindai panitia.',
         tombol: 'Lihat tiket',
         hasil: true,
         rincian: true,
@@ -172,6 +163,52 @@ class _PaymentScreenState extends State<PaymentScreen> {
       appBar: AppBar(title: Text(_menunggu ? 'Scan untuk Bayar' : 'Pembayaran')),
       body: SafeArea(child: isi),
     );
+  }
+
+  bool _menyimpanQr = false;
+
+  // QR digambar ulang dengan tepi putih agar mudah dibaca saat diunggah ke e-wallet.
+  Future<Uint8List> _gambarQr() async {
+    const ukuran = 800.0;
+    const tepi = 80.0;
+    const total = ukuran + tepi * 2;
+    final painter = QrPainter(
+      data: _ticket.qris!,
+      version: QrVersions.auto,
+      errorCorrectionLevel: QrErrorCorrectLevel.M,
+      eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),
+      dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black),
+    );
+    final rekam = ui.PictureRecorder();
+    final kanvas = Canvas(rekam);
+    kanvas.drawRect(const Rect.fromLTWH(0, 0, total, total), Paint()..color = Colors.white);
+    kanvas.translate(tepi, tepi);
+    painter.paint(kanvas, const Size(ukuran, ukuran));
+    final gambar = await rekam.endRecording().toImage(total.toInt(), total.toInt());
+    final data = await gambar.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
+  }
+
+  Future<void> _simpanQr() async {
+    if (_menyimpanQr) return;
+    setState(() => _menyimpanQr = true);
+    try {
+      if (!await Gal.hasAccess() && !await Gal.requestAccess()) {
+        if (mounted) tampilPesan(context, 'Izin ke galeri ditolak. Aktifkan lewat pengaturan HP.', galat: true);
+        return;
+      }
+      final bytes = await _gambarQr();
+      await Gal.putImageBytes(bytes, name: 'qris_eventin_${DateTime.now().millisecondsSinceEpoch}');
+      if (mounted) {
+        tampilPesan(context, 'QR tersimpan di galeri. Di e-wallet, pilih unggah QR dari galeri.');
+      }
+    } on GalException {
+      if (mounted) tampilPesan(context, 'QR gagal disimpan. Coba lagi.', galat: true);
+    } catch (_) {
+      if (mounted) tampilPesan(context, 'QR gagal disimpan. Coba lagi.', galat: true);
+    } finally {
+      if (mounted) setState(() => _menyimpanQr = false);
+    }
   }
 
   Widget _tampilQris() {
@@ -224,6 +261,27 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ),
           ),
           const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: AppColors.warningSoft, borderRadius: BorderRadius.circular(12)),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline_rounded, size: 18, color: AppColors.warningDark),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Bayar satu kali saja. QR ini hanya untuk pesanan ini. Jangan bayar ulang '
+                    'setelah status berubah menjadi lunas, karena uang yang terbayar dua kali '
+                    'tidak kembali otomatis.',
+                    style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.warningDark),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
@@ -233,6 +291,26 @@ class _PaymentScreenState extends State<PaymentScreen> {
               style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.textBody),
             ),
           ),
+          if (!kIsWeb) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: _menyimpanQr ? null : _simpanQr,
+                icon: _menyimpanQr
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : const Icon(Icons.download_rounded, size: 20),
+                label: Text(_menyimpanQr ? 'Menyimpan...' : 'Simpan QR ke galeri'),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Membayar dari HP ini? Simpan QR, lalu unggah dari galeri di e-wallet. Bayar satu kali saja.',
+              textAlign: TextAlign.center,
+              style: AppText.tiny,
+            ),
+          ],
           const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,
@@ -250,6 +328,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     )
                   : const Text('Cek status pembayaran'),
             ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Tiket yang sudah dibayar tidak dapat dikembalikan jika dibatalkan sendiri.',
+            textAlign: TextAlign.center,
+            style: AppText.tiny,
           ),
           const SizedBox(height: 6),
           TextButton(

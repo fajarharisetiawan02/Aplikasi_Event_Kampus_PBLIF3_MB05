@@ -23,11 +23,17 @@ class EventApp extends StatelessWidget {
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: kDarkModeAktif ? mode : ThemeMode.light,
-          // Ganti tema langsung, tanpa animasi, supaya warna AppColors ikut berganti serempak.
           themeAnimationDuration: Duration.zero,
           builder: (context, child) {
             TemaController.sinkron(context);
-            return child ?? const SizedBox.shrink();
+            // Batasi ukuran huruf HP supaya tampilan tidak meluber.
+            final media = MediaQuery.of(context);
+            return MediaQuery(
+              data: media.copyWith(
+                textScaler: media.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.15),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
           },
           home: const SplashScreen(),
         );
